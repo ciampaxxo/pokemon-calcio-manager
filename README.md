@@ -5,11 +5,15 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
 ## Modalità
 
 **Carriera (principale)**
-- 9 campionati regionali (Kanto, Johto, Hoenn, Sinnoh, Unima, Kalos, Alola, Galar, Paldea), ognuno con 3 divisioni da 10 squadre: 270 club.
+- 4 campionati regionali (Kanto, Hoenn, Sinnoh, Galar), ognuno con 3 divisioni da 10 squadre: 120 club.
+  I Pokémon delle altre regioni giocano nel campionato più vicino: Johto con Kanto, Alola con Hoenn, Unima con Sinnoh, Kalos e Paldea con Galar.
+- Rarità: ogni linea evolutiva ha un tetto di copie nel mondo, più basso quanto più è forte (pochi Garchomp, molti Bidoof).
+  I giovani sono soprattutto forme non evolute, scelte per quello che diventeranno.
+- I leggendari sono unici: ne esiste un solo esemplare per ciascuno. All'inizio ce n'è circa uno ogni quattro club; gli altri, e quelli che si ritirano, possono comparire negli anni nelle giovanili.
 - Ogni stagione si giocano:
   - 18 giornate di campionato, con 2 promozioni e 2 retrocessioni fra una divisione e l'altra;
   - le coppe nazionali, con la prima divisione e le prime 6 della seconda;
-  - la Lega dei Campioni e la Coppa delle Regioni: 32 squadre, gironi, poi eliminazione diretta andata e ritorno;
+  - la Lega dei Campioni e la Coppa delle Regioni: 16 squadre ciascuna, 4 gironi, poi quarti e semifinali andata e ritorno e finale secca;
   - la Coppa dei Tipi: 18 nazionali, una per ogni tipo principale.
 - Da gestire:
   - rosa, tattiche (modulo, stile, ritmo, linea, pressione, rigoristi), allenamento con focus e intensità;
@@ -52,6 +56,7 @@ Poi apri `http://localhost:8000`. I salvataggi restano nel browser (IndexedDB) e
 node tests/world.test.mjs      # generazione del mondo
 node tests/engine.test.mjs 1200  # taratura del motore partita
 node tests/season.test.mjs 2   # due stagioni complete simulate
+node tests/rarity.test.mjs     # tetti di rarità e leggendari unici
 ```
 
 ## Struttura

@@ -31,6 +31,7 @@ export const pack = W => JSON.stringify({ v: 1, rng: getSeed(), W });
 export function unpack(txt) {
   const o = JSON.parse(txt);
   if (!o || !o.W || !o.W.teams) throw new Error('File non valido');
+  if ((o.W.v || 1) < 3) throw new Error('salvataggio di una versione precedente, con nove campionati: non è più compatibile');
   seed(o.rng || 1);
   return o.W;
 }

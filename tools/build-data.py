@@ -18,7 +18,7 @@ TYPES = {'Normal': 'Normale', 'Fire': 'Fuoco', 'Water': 'Acqua', 'Grass': 'Erba'
          'Dragon': 'Drago', 'Dark': 'Buio', 'Steel': 'Acciaio', 'Fairy': 'Folletto'}
 LEG = set()
 for a, b in [(144, 146), (150, 151), (243, 245), (249, 251), (377, 386), (480, 494), (638, 649), (716, 721),
-             (772, 773), (785, 809), (888, 898), (905, 905), (1001, 1010), (1014, 1025)]:
+             (772, 773), (785, 809), (888, 898), (905, 905), (1001, 1004), (1007, 1008), (1014, 1017), (1024, 1025)]:
     LEG.update(range(a, b + 1))
 BATTLE_ONLY = re.compile(r'School|Hero|Crowned|Eternamax|Stellar|Zen|Busted|Blade|Complete|Pirouette|Ultra Burst|Origin|Unbound|Gigantamax|Ash-|Terastal|Dusk Mane|Dawn Wings|Ice Rider|Shadow Rider|Black\)|White\)')
 STAGE = {'First': 1, 'Second': 2, 'Final': 3, 'Unknown': 3, '': 3}
@@ -60,7 +60,7 @@ for j, (i, m, key) in enumerate(keep):
         'n': n if (n := m['n']) else '', 'num': num(m),
         'ty': [TYPES[t] for t in m['ty'] if t in TYPES],
         'st': [s[1] for s in m['st']], 'hp': m['hp'],
-        'sg': STAGE.get(m['sg'], 3), 'reg': REG[m['reg']], 'leg': 1 if num(m) in LEG else 0,
+        'sg': STAGE.get(m['sg'], 3), 'reg': REG[m['reg']], 'leg': 1 if num(m) in LEG or '(UB-' in m['n'] else 0,
         'h': meters(m.get('h')), 'w': kg(m.get('w')), 'k': key,
         'd': spr['d'].get(key, [40, 40]), 'cat': m.get('cat', ''), 'f': form(m['n']),
         'fam': [int(x.lstrip('#')) for x in m.get('fam', []) if x.lstrip('#').isdigit()],

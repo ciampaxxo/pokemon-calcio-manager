@@ -12,7 +12,7 @@ export const leagueId = (reg, d) => 'L:' + reg + ':' + d;
 export function buildCalendar() {
   return ['P1', 'P2', 'P3', 'P4',
     'L1', 'L2', 'E1', 'L3', 'L4', 'C1', 'E2', 'L5', 'L6', 'E3', 'L7', 'L8', 'E4', 'L9', 'C2', 'L10', 'E5', 'L11', 'L12', 'E6',
-    'L13', 'L14', 'E7', 'L15', 'E8', 'C3', 'L16', 'E9', 'L17', 'E10', 'L18', 'E11', 'C4', 'E12', 'E13',
+    'L13', 'L14', 'E7', 'L15', 'E8', 'C3', 'L16', 'E9', 'L17', 'E10', 'L18', 'C4', 'E11',
     'T1', 'T2', 'T3', 'T4', 'T5', 'T6'];
 }
 export function slotLabel(s) {
@@ -21,7 +21,7 @@ export function slotLabel(s) {
     case 'P': return `Precampionato, settimana ${n}`;
     case 'L': return `Campionato, giornata ${n}`;
     case 'C': return ['Coppa nazionale, ottavi', 'Coppa nazionale, quarti', 'Coppa nazionale, semifinali', 'Coppa nazionale, finale'][n - 1];
-    case 'E': return n <= 6 ? `Coppe internazionali, gironi ${n}ª giornata` : ['Ottavi (andata)', 'Ottavi (ritorno)', 'Quarti (andata)', 'Quarti (ritorno)', 'Semifinali (andata)', 'Semifinali (ritorno)', 'Finale'][n - 7] + ' delle coppe internazionali';
+    case 'E': return n <= 6 ? `Coppe internazionali, gironi ${n}ª giornata` : ['Quarti (andata)', 'Quarti (ritorno)', 'Semifinali (andata)', 'Semifinali (ritorno)', 'Finale'][n - 7] + ' delle coppe internazionali';
     case 'T': return n <= 3 ? `Coppa dei Tipi, gironi ${n}ª giornata` : ['Coppa dei Tipi, quarti', 'Coppa dei Tipi, semifinali', 'Coppa dei Tipi, finale'][n - 4];
   }
   return s;
@@ -62,27 +62,26 @@ export function sortTable(tab, ids) {
 
 // ---------- qualificazioni ----------
 // a fine stagione si ricavano dalle classifiche; la prima stagione dalla reputazione
+export const EURO_TEAMS = 16, EURO_GROUPS = 4;
 export function computeQual(W) {
   const q = { cl: [], el: [], cup: {} };
-  const fourth = [], rest = [];
+  const orders = [];
   for (const reg of REGIONS) {
     const L = W.comps[leagueId(reg, 0)];
     const order = L ? sortTable(L.tab, L.teams) : W.regions[reg].divs[0].slice().sort((a, b) => W.teams[b].rep - W.teams[a].rep);
-    q.cl.push(...order.slice(0, 3));
-    fourth.push([order[3], L ? (L.tab[order[3]] || emptyRow()).pts : W.teams[order[3]].rep]);
-    rest.push(order.slice(4, 8));
+    const pts = id => L ? (L.tab[id] || emptyRow()).pts : W.teams[id].rep;
+    orders.push([order, pts]);
     // coppa nazionale: tutta la prima divisione + le prime 6 della seconda
     const L2 = W.comps[leagueId(reg, 1)];
     const o2 = L2 ? sortTable(L2.tab, L2.teams) : W.regions[reg].divs[1].slice().sort((a, b) => W.teams[b].rep - W.teams[a].rep);
     q.cup[reg] = [...order, ...o2.slice(0, 6)];
   }
-  fourth.sort((a, b) => b[1] - a[1]);
-  q.cl.push(...fourth.slice(0, 5).map(x => x[0]));
-  q.el.push(...fourth.slice(5).map(x => x[0]));
-  for (const r of rest) q.el.push(r[0], r[1]);
-  for (const r of rest) q.el.push(r[2]);
-  q.el.push(rest[0][3]);
-  q.el = q.el.slice(0, 32);
+  // si scorre la classifica posizione per posizione: a parità di posizione passa chi ha più punti
+  const byPos = [];
+  for (let i = 0; i < 10; i++) byPos.push(...orders.map(([o, pts]) => [o[i], pts(o[i]), i]).filter(x => x[0] != null).sort((a, b) => b[1] - a[1]));
+  const ids = byPos.map(x => x[0]);
+  q.cl = ids.slice(0, EURO_TEAMS);
+  q.el = ids.slice(EURO_TEAMS, EURO_TEAMS * 2);
   return q;
 }
 
@@ -98,8 +97,8 @@ export function setupComps(W, q) {
     W.comps[cupId(reg)] = { id: cupId(reg), t: 'K', n: `Coppa di ${reg}`, reg, teams: cup, rounds: [{ n: 'Ottavi', ties: pairs(cup) }], names: ['Ottavi', 'Quarti', 'Semifinali', 'Finale'] };
   }
   for (const [id, list] of [[CL, q.cl], [EL, q.el]]) {
-    const groups = drawGroups(W, list, 8, 4);
-    W.comps[id] = { id, t: 'G', n: COMP_NAME[id], teams: list.slice(), groups: groups.map(g => ({ teams: g, rounds: roundRobin(g), res: [], tab: Object.fromEntries(g.map(i => [i, emptyRow()])) })), ko: [], names: ['Ottavi', 'Quarti', 'Semifinali', 'Finale'] };
+    const groups = drawGroups(W, list, EURO_GROUPS, 4);
+    W.comps[id] = { id, t: 'G', n: COMP_NAME[id], teams: list.slice(), groups: groups.map(g => ({ teams: g, rounds: roundRobin(g), res: [], tab: Object.fromEntries(g.map(i => [i, emptyRow()])) })), ko: [], names: ['Quarti', 'Semifinali', 'Finale'] };
   }
   W.comps[TC] = null; // si crea all'inizio della Coppa dei Tipi, con le convocazioni del momento
 }
@@ -155,10 +154,10 @@ export function fixturesFor(W, slot) {
       const c = W.comps[id]; if (!c) continue;
       if (n <= groupRounds) c.groups.forEach((g, gi) => (g.rounds[n - 1] || []).forEach(([h, a]) => out.push({ c: id, h, a, g: gi, r: n - 1, neutral: k === 'T' })));
       else {
-        // fase a eliminazione: E7..E12 andata/ritorno, E13 finale; T4..T6 gara secca
+        // fase a eliminazione: E7..E10 andata/ritorno (quarti, semifinali), E11 finale; T4..T6 gara secca
         const step = n - groupRounds - 1;
         const ri = k === 'E' ? Math.floor(step / 2) : step;
-        const leg = k === 'E' && ri < 3 ? step % 2 : 0;
+        const leg = k === 'E' && ri < 2 ? step % 2 : 0;
         const R = c.ko[ri]; if (!R) continue;
         R.ties.forEach((t, i) => out.push({ c: id, h: leg ? t.b : t.a, a: leg ? t.a : t.b, ko: 1, ri, ti: i, leg, legs: R.legs, neutral: k === 'T' || R.legs === 1 }));
       }
@@ -216,10 +215,10 @@ export function afterSlot(W, slot) {
           const [b] = second.splice(j, 1)[0];
           return { a: b, b: a }; // la prima del girone gioca il ritorno in casa
         });
-        c.ko.push({ n: 'Ottavi', legs: 2, ties });
-      } else if (n === 8 || n === 10 || n === 12) {
+        c.ko.push({ n: 'Quarti', legs: 2, ties });
+      } else if (n === 8 || n === 10) {
         const ri = (n - 8) / 2, win = shuffle(c.ko[ri].ties.map(t => t.w));
-        c.ko.push({ n: c.names[ri + 1], legs: n === 12 ? 1 : 2, ties: pairs(win) });
+        c.ko.push({ n: c.names[ri + 1], legs: n === 10 ? 1 : 2, ties: pairs(win) });
       }
     }
   }

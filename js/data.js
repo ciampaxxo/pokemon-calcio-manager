@@ -1,7 +1,11 @@
 // Dati di base: tipi, ruoli, attributi calcistici ricavati dalle statistiche Pokérole.
 // Le statistiche di ogni specie sono [Forza, Destrezza, Vitalità, Speciale, Intuito] + PS.
 
-export const REGIONS = ['Kanto', 'Johto', 'Hoenn', 'Sinnoh', 'Unima', 'Kalos', 'Alola', 'Galar', 'Paldea'];
+// le regioni con un campionato; le specie delle altre regioni giocano nel campionato "di casa" più vicino
+export const REGIONS = ['Kanto', 'Hoenn', 'Sinnoh', 'Galar'];
+export const ALL_REGIONS = ['Kanto', 'Johto', 'Hoenn', 'Sinnoh', 'Unima', 'Kalos', 'Alola', 'Galar', 'Paldea'];
+export const HOME = { Kanto: 'Kanto', Johto: 'Kanto', Hoenn: 'Hoenn', Alola: 'Hoenn', Sinnoh: 'Sinnoh', Unima: 'Sinnoh', Galar: 'Galar', Kalos: 'Galar', Paldea: 'Galar' };
+export const homeOf = reg => HOME[reg] || reg;
 
 export const TYPES = ['Normale', 'Fuoco', 'Acqua', 'Erba', 'Elettro', 'Ghiaccio', 'Lotta', 'Veleno', 'Terra',
   'Volante', 'Psico', 'Coleottero', 'Roccia', 'Spettro', 'Drago', 'Buio', 'Acciaio', 'Folletto'];

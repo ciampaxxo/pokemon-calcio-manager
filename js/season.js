@@ -1,16 +1,16 @@
 // Avanzamento della carriera: slot di gioco, effetti settimanali, finanze, dirigenza, mercato, fine stagione.
-import { REGIONS, SPECIES, REGION_WEATHER, ATTR, ROLES } from './data.js';
-import { DIVS, DIV_NAME, available, slotsOf, autoPick, teamOvr, ovr, ovrAt, natRole, value, askWage, makeYouth, makePlayer, pickSpecies, newStats, trSum, personName, attrs } from './world.js';
+import { REGIONS, homeOf, SPECIES, REGION_WEATHER, ATTR, ROLES } from './data.js';
+import { recount, legendaryFamilies, makeLegend, DIVS, DIV_NAME, available, slotsOf, autoPick, teamOvr, ovr, ovrAt, natRole, value, askWage, makeYouth, makePlayer, pickSpecies, newStats, trSum, personName, attrs } from './world.js';
 import { Match, shootout, pname } from './engine.js';
 import { buildCalendar, setupComps, computeQual, fixturesFor, record, needsShootout, afterSlot, setupTypeCup, team, leagueId, cupId, CL, EL, TC, COMP_NAME, sortTable, compWinner, compRunnerUp, windowOpen, slotLabel } from './comps.js';
 import { rnd, ri, pick, chance, clamp, shuffle, gauss } from './rng.js';
 
 // ---------- economia ----------
-export const TV = [46, 26, 14];          // milioni a stagione per divisione
-export const TICKET = [45, 30, 20];     // prezzo medio del biglietto (₽)
-export const SPONSOR = [12, 5, 2];
-export const PRIZE_POS = [[25, 18, 14, 11, 9, 7, 5, 4, 3, 2], [8, 6, 4, 3, 2.5, 2, 1.5, 1, .8, .6], [3, 2.2, 1.6, 1.2, 1, .8, .6, .5, .4, .3]];
-export const EURO_PRIZE = { [CL]: { join: 10, win: 1.5, ko: [5, 7, 10, 20] }, [EL]: { join: 4, win: .6, ko: [2, 3, 4, 8] } };
+export const TV = [46, 26, 14, 8, 5, 3];          // milioni a stagione per divisione
+export const TICKET = [45, 30, 20, 14, 10, 8];     // prezzo medio del biglietto (₽)
+export const SPONSOR = [12, 5, 2, 1, .6, .4];
+export const PRIZE_POS = [[25, 18, 14, 11, 9, 7, 5, 4, 3, 2], [8, 6, 4, 3, 2.5, 2, 1.5, 1, .8, .6], [3, 2.2, 1.6, 1.2, 1, .8, .6, .5, .4, .3], [1.5, 1.1, .8, .6, .5, .4, .3, .25, .2, .15], [.8, .6, .4, .3, .25, .2, .15, .1, .1, .1], [.5, .4, .3, .2, .15, .1, .1, .1, .1, .1]];
+export const EURO_PRIZE = { [CL]: { join: 10, win: 1.5, ko: [7, 10, 20] }, [EL]: { join: 4, win: .6, ko: [3, 4, 8] } };
 export const CUP_PRIZE = [.5, 1, 2, 4];
 export const FOCUS = {
   equilibrato: { n: 'Equilibrato', at: ATTR, m: .6 },
@@ -81,7 +81,7 @@ export function newSeason(W, first) {
   const u = userTeam(W);
   if (u) { fillSquad(W, u, 18); setObjective(W); offerSponsors(W); }
   W.user && (W.user.staffMarket = Object.keys(STAFF_ROLES).flatMap(r => [makeStaff(r, ri(1, 5)), makeStaff(r, ri(1, 4))]));
-  news(W, 'season', `Inizia la stagione ${W.season}: in palio 27 campionati, 9 coppe nazionali, la Lega dei Campioni, la Coppa delle Regioni e la Coppa dei Tipi.`);
+  news(W, 'season', `Inizia la stagione ${W.season}: in palio ${REGIONS.length * DIVS} campionati, ${REGIONS.length} coppe nazionali, la Lega dei Campioni, la Coppa delle Regioni e la Coppa dei Tipi.`);
 }
 export function assignNumbers(W, t) {
   const used = new Set();
@@ -335,8 +335,8 @@ function prizes(W, slot, results) {
   }
   const k = slot[0], n = +slot.slice(1);
   if (k === 'C') for (const c of Object.values(W.comps)) if (c && c.t === 'K') { const R = c.rounds[n - 1]; if (R) for (const t of R.ties) if (t.w != null) earn(W.teams[t.w], 'Coppe', CUP_PRIZE[n - 1]); }
-  if (k === 'E' && [8, 10, 12, 13].includes(n)) for (const id of [CL, EL]) {
-    const c = W.comps[id]; const ri2 = [8, 10, 12, 13].indexOf(n); const R = c.ko[ri2]; if (!R) continue;
+  if (k === 'E' && [8, 10, 11].includes(n)) for (const id of [CL, EL]) {
+    const c = W.comps[id]; const ri2 = [8, 10, 11].indexOf(n); const R = c.ko[ri2]; if (!R) continue;
     for (const t of R.ties) if (t.w != null) earn(W.teams[t.w], 'Coppe', EURO_PRIZE[id].ko[ri2]);
   }
 }
@@ -674,6 +674,18 @@ export function endSeason(W) {
       }
     }
   }
+  // i conteggi delle famiglie servono a rispettare la rarità dei nuovi arrivi
+  const C = recount(W);
+  // un leggendario ritirato può ricomparire anni dopo, giovanissimo, nelle giovanili di un club della sua regione
+  for (const [k, members] of Object.entries(legendaryFamilies())) {
+    if (C[k] || rnd() > .05) continue;
+    const reg = homeOf(SPECIES[members[0]].reg);
+    const t = pick(W.teams.filter(x => x.reg === reg));
+    const p = makeLegend(W, members, ri(16, 17));
+    p.team = t.id; p.yt = 1; p.con = { w: .05, y: 3 }; t.yth = (t.yth || []).concat(p.id); C[k] = 1;
+    news(W, 'evo', `Un leggendario nelle giovanili: ${SPECIES[p.sp].n} si è unito ai ragazzi di ${t.n}!`, [p.id]);
+    if (t.mgr && t.mgr.user) msg(W, 'youth', `Un leggendario nelle tue giovanili!`, `${SPECIES[p.sp].n} (${p.age} anni) è arrivato nel settore giovanile. È l'unico esemplare al mondo: tienilo stretto.`);
+  }
   // giovanili: promozioni, svincoli, nuovi arrivi
   for (const t of W.teams) {
     const isU = t.mgr && t.mgr.user;
@@ -690,11 +702,13 @@ export function endSeason(W) {
     if (isU) msg(W, 'youth', 'Nuovi arrivi nelle giovanili', `Sono arrivati ${t.yth.slice(-4).map(id => pname(W, id)).join(', ')}. Li trovi nella sezione Giovanili.`);
   }
   // svincolati: tolti i più vecchi, aggiunti nuovi
+  const FA_MIN = W.teams.length * 1.2, FA_MAX = W.teams.length * 1.6;
   W.fa = W.fa.filter(id => { const p = W.players[id]; if (!p || p.age > 35) { if (p) retirePlayer(W, p); return false; } return true; });
-  if (W.fa.length > 450) { const keep = W.fa.map(id => W.players[id]).sort((a, b) => ovr(b) - ovr(a)); for (const p of keep.slice(450)) retirePlayer(W, p); }
-  while (W.fa.length < 350) { const role = pick(ROLES), age = ri(18, 33); const p = makePlayer(W, pickSpecies(role, 45 + rnd() * 22, age, pick(REGIONS)), age, { rep: 20 }); W.fa.push(p.id); }
+  if (W.fa.length > FA_MAX) { const keep = W.fa.map(id => W.players[id]).sort((a, b) => ovr(b) - ovr(a)); for (const p of keep.slice(FA_MAX)) retirePlayer(W, p); }
+  while (W.fa.length < FA_MIN) { const role = pick(ROLES), age = ri(18, 33); const p = makePlayer(W, pickSpecies(role, 45 + rnd() * 22, age, pick(REGIONS), C), age, { rep: 20 }); W.fa.push(p.id); }
   // a chi resta con la rosa corta
   for (const t of W.teams) if (!(t.mgr && t.mgr.user)) while (t.pl.length < 20 && W.fa.length) { const p = W.players[W.fa.sort((a, b) => ovr(W.players[b]) - ovr(W.players[a]))[ri(0, 20)]]; moveTo(W, p, t, 0, wageAsk(W, p, t), ri(1, 3)); }
+  while (W.fa.length < FA_MIN) { const role = pick(ROLES), age = ri(18, 33); const p = makePlayer(W, pickSpecies(role, 45 + rnd() * 22, age, pick(REGIONS), C), age, { rep: 20 }); W.fa.push(p.id); }
   if (u && userTeam(W)) msg(W, 'board', `Fine della stagione ${W.season}`, `${u.n} chiude ${sum.user.pos}° in ${DIV_NAME[sum.user.obj ? u.div : 0]}. Obiettivo (${W.user.obj.txt}) ${sum.user.ok ? 'raggiunto' : 'mancato'}.`);
   W.summary = sum;
   // pulizia: i ritirati restano solo se compaiono nell'albo d'oro

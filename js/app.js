@@ -42,7 +42,7 @@ function titleView() {
   return `<div class="title"><div class="box">
     <div class="logo">Pokémon<span>Calcio Manager</span></div>
     <div class="parade">${parade.map(id => spriteURL(id) ? `<img src="${spriteURL(id)}" alt="" style="image-rendering:pixelated">` : '').join('')}</div>
-    <p class="mut" style="margin:0;max-width:60ch">Nove campionati regionali, tre divisioni ciascuno, 270 club. Coppe nazionali, Lega dei Campioni, Coppa delle Regioni e la Coppa dei Tipi fra nazionali. Prendi una panchina e porta la tua squadra in cima.</p>
+    <p class="mut" style="margin:0;max-width:60ch">Quattro campionati regionali (Kanto, Hoenn, Sinnoh e Galar), tre divisioni ciascuno, 120 club. Coppe nazionali, Lega dei Campioni, Coppa delle Regioni e la Coppa dei Tipi fra nazionali. Prendi una panchina e porta la tua squadra in cima.</p>
     <div class="menu">
       <button class="btn pri" data-act="newCareer">Nuova carriera<small>Modalità manageriale</small></button>
       <button class="btn" data-act="goDraft">Draft<small>Indovina il ruolo di ogni Pokémon</small></button>
