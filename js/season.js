@@ -4,6 +4,7 @@ import { bestFormation, recount, legendaries, rebornAsYouth, isUnique, joinBlock
 import { Match, shootout, pname } from './engine.js';
 import { buildCalendar, setupComps, computeQual, fixturesFor, record, needsShootout, afterSlot, setupTypeCup, team, leagueId, cupId, CL, EL, TC, COMP_NAME, sortTable, compWinner, compRunnerUp, windowOpen, slotLabel } from './comps.js';
 import { rnd, ri, pick, chance, clamp, shuffle, gauss } from './rng.js';
+import { FAC, facWeek, ticketMult, seats, injMult, recMult, trInjMult, labMult } from './facilities.js';
 
 // ---------- economia ----------
 export const TV = [34, 19, 10, 6, 4, 3];          // milioni a stagione per divisione
@@ -39,7 +40,10 @@ export function startCareer(W, opt) {
   if (opt.team != null) { const t = W.teams[opt.team]; W.user.kn[t.reg] = 70; W.user.scoutReg = t.reg; t.mgr = { n: W.user.name, rep: W.user.rep, user: true }; }
   W.inbox = []; W.news = []; W.vac = []; W.sent = {};
   newSeason(W, true);
-  msg(W, 'board', 'Benvenuto in panchina', `La dirigenza di ${W.teams[opt.team].n} ti dà il benvenuto. Obiettivo della stagione: ${W.user.obj.txt}. Hai a disposizione ${money(W.teams[opt.team].bal)} per il mercato.`);
+  if (opt.founded) W.user.fnd = opt.team;
+  if (opt.founded) msg(W, 'board', `È nato ${W.teams[opt.team].n}`, `Il club che hai fondato prende il posto di ${opt.founded}, fallito in estate: i suoi giocatori sono ora svincolati. Si parte da ${DIV_NAME[DIVS - 1]}, con strutture al livello 1 e un budget di ${money(W.teams[opt.team].bal)}. I soci fondatori chiedono la promozione entro tre stagioni. Le strutture si migliorano dalla pagina Strutture.`);
+  if (opt.founded) news(W, 'club', `${opt.founded} fallisce: al suo posto in ${DIV_NAME[DIVS - 1]} di ${W.teams[opt.team].reg} nasce ${W.teams[opt.team].n}, fondato da ${W.user.name}.`, [opt.team]);
+  else msg(W, 'board', 'Benvenuto in panchina', `La dirigenza di ${W.teams[opt.team].n} ti dà il benvenuto. Obiettivo della stagione: ${W.user.obj.txt}. Hai a disposizione ${money(W.teams[opt.team].bal)} per il mercato.`);
 }
 export function makeStaffSet(rep) {
   const o = {};
@@ -100,7 +104,8 @@ function divRank(W, t) {
 export function setObjective(W) {
   const t = userTeam(W), r = divRank(W, t);
   let o;
-  if (t.div === 0) o = r <= 1 ? [1, 'vincere il campionato'] : r <= 3 ? [3, 'qualificarsi per la Lega dei Campioni'] : r <= 6 ? [7, 'chiudere in zona europea'] : [8, 'evitare la retrocessione'];
+  if (t.fnd != null && t.div === DIVS - 1 && W.season < t.fnd + 3) o = W.season < t.fnd + 2 ? [7, `crescere: la promozione è attesa entro la stagione ${t.fnd + 2}`] : [2, 'ottenere la promozione, come promesso alla fondazione'];
+  else if (t.div === 0) o = r <= 1 ? [1, 'vincere il campionato'] : r <= 3 ? [3, 'qualificarsi per la Lega dei Campioni'] : r <= 6 ? [7, 'chiudere in zona europea'] : [8, 'evitare la retrocessione'];
   else o = r <= 2 ? [2, 'ottenere la promozione'] : r <= 5 ? [4, 'lottare per la promozione'] : r <= 7 ? [7, 'chiudere a metà classifica'] : t.div < DIVS - 1 ? [8, 'evitare la retrocessione'] : [9, 'non chiudere ultimi'];
   W.user.obj = { pos: o[0], txt: o[1], rank: r };
 }
@@ -225,7 +230,8 @@ function settle(W, f, r) {
   for (const i of r.inj) {
     const p = W.players[i.id]; if (!p) continue;
     let w = i.w;
-    if (p.team === u) w = Math.max(1, Math.round(w * (1.15 - W.user.staff.fisio.st * .07)));
+    const pt = W.teams[p.team];
+    if (pt) w = Math.max(1, Math.round(w * injMult(pt) * (p.team === u ? 1.15 - W.user.staff.fisio.st * .07 : 1)));
     p.inj = Math.max(p.inj, w);
     if (p.team === u) msg(W, 'inj', `Infortunio: ${pname(W, p.id)}`, `Il fisioterapista comunica che ${pname(W, p.id)} resterà fuori per circa ${w} ${w === 1 ? 'settimana' : 'settimane'}.`);
   }
@@ -238,8 +244,8 @@ function settle(W, f, r) {
   // incasso del botteghino per la squadra di casa
   if (!f.neutral && H && !H.nat) {
     const fill = clamp(.55 + H.rep / 220 + (A.rep - 50) / 400 + (f.ko ? .12 : 0), .3, 1);
-    const price = TICKET[H.div] * (f.c.startsWith('E:') ? 1.5 : 1);
-    earn(H, 'Biglietti', H.stad * fill * price / 1e6);
+    const price = TICKET[H.div] * ticketMult(H) * (f.c.startsWith('E:') ? 1.5 : 1);
+    earn(H, 'Biglietti', seats(H) * fill * price / 1e6);
   }
   // fiducia della dirigenza
   if (u != null && (f.h === u || f.a === u) && league) {
@@ -275,7 +281,7 @@ function finishSlot(W, P, results) {
     const F = FOCUS[tr.focus] || FOCUS.equilibrato, I = INTENSITY[tr.int];
     const coach = isU ? .8 + (W.user.staff.vice.st / 5) * .35 + (t.fac.tr / 5) * .25 : .85 + (t.fac.tr / 5) * .45;
     const spec = isU && (W.user.staff.vice.spec === tr.focus || W.user.staff.prep.spec === tr.focus) ? 1.25 : 1;
-    const physio = isU ? 1 + W.user.staff.fisio.st / 5 * .4 : 1 + t.fac.tr / 5 * .25;
+    const physio = (isU ? 1 + W.user.staff.fisio.st / 5 * .4 : 1 + t.fac.tr / 5 * .15) * recMult(t);
     const busy = played.has(t.id);
     for (const id of t.pl.concat(t.yth || [])) {
       const p = W.players[id]; if (!p) continue;
@@ -290,7 +296,7 @@ function finishSlot(W, P, results) {
           for (const k of F.at) if (rnd() < g / F.at.length * 2.2) p.tr[ATTR.indexOf(k)]++;
         }
       }
-      if (!rest && tr.int === 2 && rnd() < .004) { p.inj = ri(1, 3); if (isU) msg(W, 'inj', `Infortunio in allenamento: ${pname(W, id)}`, `${pname(W, id)} si è fatto male in allenamento: fuori ${p.inj} ${p.inj === 1 ? 'settimana' : 'settimane'}.`); }
+      if (!rest && tr.int === 2 && rnd() < .004 * trInjMult(t)) { p.inj = ri(1, 3); if (isU) msg(W, 'inj', `Infortunio in allenamento: ${pname(W, id)}`, `${pname(W, id)} si è fatto male in allenamento: fuori ${p.inj} ${p.inj === 1 ? 'settimana' : 'settimane'}.`); }
     }
   }
   // svincolati: recupero
@@ -304,6 +310,11 @@ function finishSlot(W, P, results) {
     earn(t, 'Sponsor', (t === u && W.user.sponsor ? W.user.sponsor.fixed : t.sponsor) / nSlots);
     if (t.bal < 0) spend(t, 'Interessi', -t.bal * .004);
   }
+  // strutture: cantieri, manutenzione, merchandising
+  facWeek(W, nSlots, (t, k, to) => {
+    if (t === u) msg(W, 'board', `Lavori finiti: ${FAC[k].n} al livello ${to}`, k === 'st' ? `Il nuovo ${t.sn || 'stadio'} ha ${t.stad.toLocaleString('it-IT')} posti.` : `La struttura è pronta ed è già in funzione.`);
+    else if (k === 'st' && to >= 4) news(W, 'club', `${t.n} inaugura il nuovo stadio da ${t.stad.toLocaleString('it-IT')} posti`, [t.id]);
+  });
   // premi coppe a eliminazione e internazionali
   prizes(W, slot, results);
   // mercato
@@ -311,7 +322,7 @@ function finishSlot(W, P, results) {
   freeAgentMarket(W);
   // osservatori
   if (W.user) {
-    const sr = W.user.scoutReg; if (sr) W.user.kn[sr] = Math.min(100, W.user.kn[sr] + W.user.staff.scout.st * 1.6);
+    const sr = W.user.scoutReg; if (sr) W.user.kn[sr] = Math.min(100, W.user.kn[sr] + W.user.staff.scout.st * 1.6 * (u ? labMult(u) : 1));
     if (W.user.apps.length) jobReplies(W);
   }
   if (u && u.pl.length < SQUAD_MIN) fillSquad(W, u, SQUAD_MIN);
@@ -343,9 +354,11 @@ function prizes(W, slot, results) {
 // ---------- dirigenza e lavoro ----------
 function boardCheck(W) {
   const u = W.user, s = slotCode(W);
-  if (u.conf < 12 && W.week > 12 && s && s[0] === 'L') sack(W, 'La dirigenza ha perso la fiducia nel tuo lavoro.');
+  if (u.conf < 12 && W.week > 12 && s && s[0] === 'L' && !founderSafe(W)) sack(W, 'La dirigenza ha perso la fiducia nel tuo lavoro.');
   else if (u.conf < 25) msg(W, 'board', 'La dirigenza è preoccupata', 'I risultati non sono all’altezza delle aspettative. Serve una svolta nelle prossime partite.', null, `warn_${W.season}_${Math.floor(W.week / 8)}`);
 }
+// chi ha fondato il club non può essere esonerato prima della scadenza promessa (tre stagioni)
+const founderSafe = W => { const t = userTeam(W); return !!t && W.user.fnd === t.id && t.fnd != null && W.season < t.fnd + 2; };
 export function sack(W, why) {
   const t = userTeam(W); if (!t) return;
   news(W, 'mgr', `${t.n} esonera ${W.user.name}.`, [t.id]);
@@ -619,7 +632,7 @@ export function endSeason(W) {
     W.user.rep = clamp(W.user.rep + (ok ? 4 : -3) + (pos === 1 ? 6 : 0) + (sum.euro.some(e => e.w === u.id) ? 8 : 0), 5, 99);
     W.user.conf = clamp(W.user.conf + (ok ? 20 : -15 - (pos - W.user.obj.pos) * 4), 0, 100);
     W.user.hist.push({ s: W.season, team: u.id, n: u.n, pos, div: u.div, obj: W.user.obj.txt, ok });
-    if (W.user.conf < 22) sack(W, `Il ${pos}° posto non basta: l'obiettivo era ${W.user.obj.txt}.`);
+    if (W.user.conf < 22 && !founderSafe(W)) sack(W, `Il ${pos}° posto non basta: l'obiettivo era ${W.user.obj.txt}.`);
   }
   // esoneri del computer
   for (const reg of REGIONS) for (let d = 0; d < DIVS; d++) {
@@ -684,7 +697,7 @@ export function endSeason(W) {
       }
     }
     const q = isU && W.user.staff.giov ? W.user.staff.giov.st - 3 : 0;
-    t.yth = (t.yth || []).concat(makeYouth(W, t, Math.max(isU ? 2 : 0, Math.min(ri(1, 3), 6 - (t.yth || []).length)), q));
+    t.yth = (t.yth || []).concat(makeYouth(W, t, Math.max(isU ? 2 : 0, Math.min(ri(1, 2) + (t.fac.yo >= 4 ? 1 : 0) + (t.fac.yo >= 2 && rnd() < .5 ? 1 : 0), 6 - (t.yth || []).length)), q));
     if (isU) msg(W, 'youth', 'Nuovi arrivi nelle giovanili', `Sono arrivati ${t.yth.slice(-4).map(id => pname(W, id)).join(', ')}. Li trovi nella sezione Giovanili.`);
   }
   // svincolati: tolti i più vecchi, aggiunti nuovi

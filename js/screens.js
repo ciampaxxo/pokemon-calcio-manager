@@ -4,8 +4,9 @@ import { DIV_NAME, DIVS, SQUAD_MAX, SQUAD_MIN, isUnique, joinBlock, ovr, ovrAt, 
 import { STYLES, DIALS, traitsOf, TRAITS } from './engine.js';
 import { team, leagueId, cupId, CL, EL, TC, sortTable, fixturesFor, slotLabel, windowOpen, compWinner } from './comps.js';
 import { userTeam, slotCode, FOCUS, INTENSITY, STAFF_ROLES, makeStaff, evaluateBid, evaluateContract, wageAsk, moveTo, release, renew, acceptBid, takeJob, applyJob, msg, news, sellerMin, fixXI, assignNumbers, TV, sack } from './season.js';
-import { esc, sprite, types, typeTag, ovrBox, ovrShown, potShown, money, stars, crest, tLink, tName, know, roleTag, status, bar, fitCol, modal, closeModal, toast, pName, spName } from './ui.js';
+import { esc, kit, sprite, types, typeTag, ovrBox, ovrShown, potShown, money, stars, crest, tLink, tName, know, roleTag, status, bar, fitCol, modal, closeModal, toast, pName, spName } from './ui.js';
 import { pack } from './store.js';
+import { FAC, FAC_KEYS, CAP, facCost, facWeeks, facUpkeep, upkeepYear, canBuild, startProj, merchYear, seats } from './facilities.js';
 
 export const A = {};
 export const SCREENS = {};
@@ -13,7 +14,7 @@ export const NAV = [
   { v: 'home', l: 'Home', need: 1 }, { v: 'inbox', l: 'Posta' }, { v: 'notizie', l: 'Notizie' }, { sep: 1 },
   { v: 'squadra', l: 'Rosa', need: 1 }, { v: 'tattiche', l: 'Tattiche', need: 1 }, { v: 'allenamento', l: 'Allenamento', need: 1 }, { v: 'giovanili', l: 'Giovanili', need: 1 },
   { sep: 1 }, { v: 'calendario', l: 'Calendario', need: 1 }, { v: 'competizioni', l: 'Competizioni' }, { v: 'mercato', l: 'Mercato', need: 1 },
-  { sep: 1 }, { v: 'staff', l: 'Staff', need: 1 }, { v: 'finanze', l: 'Finanze', need: 1 }, { v: 'club', l: 'Club', need: 1 }, { v: 'lavoro', l: 'Carriera' },
+  { sep: 1 }, { v: 'staff', l: 'Staff', need: 1 }, { v: 'finanze', l: 'Finanze', need: 1 }, { v: 'societa', l: 'Strutture', need: 1 }, { v: 'club', l: 'Club', need: 1 }, { v: 'lavoro', l: 'Carriera' },
   { sep: 1 }, { v: 'mondo', l: 'Albo d’oro' }, { v: 'impostazioni', l: 'Impostazioni' }
 ];
 export const unreadCount = W => W.inbox.filter(m => !m.read).length;
@@ -372,8 +373,6 @@ A.hire = el => {
 };
 
 // ---------- FINANZE ----------
-const UPG = { tr: { n: 'Centro sportivo', d: 'Migliora la crescita in allenamento' }, yo: { n: 'Settore giovanile', d: 'Migliora la qualità dei nuovi arrivi' }, st: { n: 'Stadio', d: '+4.000 posti a ogni ampliamento' } };
-const upCost = (u, k) => k === 'st' ? Math.round((8 + u.stad / 4000) * 10) / 10 : [0, 4, 8, 14, 22, 32][u.fac[k]];
 SCREENS.finanze = g => {
   const Wd = g.W, u = userTeam(Wd), inc = u.season.inc, exp = u.season.exp;
   const ti = Object.values(inc).reduce((a, b) => a + b, 0), te = Object.values(exp).reduce((a, b) => a + b, 0);
@@ -384,14 +383,47 @@ SCREENS.finanze = g => {
     <div class="card"><h3>Entrate della stagione · ${money(ti)}</h3>${rows(inc, 'var(--good)')}</div>
     <div class="card"><h3>Uscite della stagione · ${money(te)}</h3>${rows(exp, 'var(--bad)')}</div>
     <div class="card"><h3>Previsioni annue</h3><p style="margin:0">Diritti TV ${money(TV[u.div])} · sponsor ${money(Wd.user.sponsor ? Wd.user.sponsor.fixed : u.sponsor)}${Wd.user.sponsor?.bonus ? ` (+${money(Wd.user.sponsor.bonus)} ${esc(Wd.user.sponsor.cond)})` : ''}<br>Stipendi giocatori ${money(wages)} · staff ${money(staff)}</p><p class="mut" style="margin:8px 0 0">Con il saldo sotto zero si pagano interessi ogni settimana e la dirigenza perde pazienza.</p></div>
-    <div class="card"><h3>Strutture</h3>${Object.entries(UPG).map(([k, v]) => { const lvl = k === 'st' ? u.stad.toLocaleString('it-IT') + ' posti' : `livello ${u.fac[k]}/5`; const max = k !== 'st' && u.fac[k] >= 5; return `<div class="row sp" style="padding:6px 0;border-bottom:1px solid var(--ln)"><span><b>${v.n}</b> · ${lvl}<br><small class="mut">${v.d}</small></span><button class="btn sm" data-act="upg" data-k="${k}" ${max ? 'disabled' : ''}>${max ? 'Massimo' : 'Migliora · ' + money(upCost(u, k))}</button></div>`; }).join('')}</div></div>`;
+    <div class="card"><h3>Strutture</h3><p style="margin:0">Manutenzione ${money(upkeepYear(u))} l’anno · merchandising circa ${money(merchYear(Wd, u))} l’anno${u.proj ? `<br>Cantiere aperto: <b>${FAC[u.proj.k].n}</b>, ancora ${u.proj.left} settimane` : ''}</p><div class="row" style="margin-top:8px"><button class="btn sm" data-act="nav" data-v="societa">Vai alle strutture</button></div></div></div>`;
 };
-A.upg = el => {
-  const Wd = W(), u = userTeam(Wd), k = el.dataset.k, c = upCost(u, k);
-  if (u.bal < c) { toast('Budget insufficiente'); return; }
-  u.bal -= c; u.season.exp.Strutture = (u.season.exp.Strutture || 0) + c;
-  if (k === 'st') u.stad += 4000; else u.fac[k]++;
-  toast('Lavori completati'); rerender();
+
+// ---------- STRUTTURE ----------
+const facLvl = (t, k) => `<span class="lvl">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= t.fac[k] ? 'on' : ''}"></i>`).join('')}</span>`;
+function facEffect(t, k, l) {
+  switch (k) {
+    case 'st': return `${l === t.fac.st ? `${t.stad.toLocaleString('it-IT')} posti` : `almeno ${Math.max(t.stad, CAP[l - 1]).toLocaleString('it-IT')} posti`} · biglietti +${(l - 1) * 6}%`;
+    case 'tr': return `crescita in allenamento ×${(.85 + l / 5 * .45).toFixed(2)} · infortuni in allenamento ×${(1.3 - .1 * l).toFixed(1)}`;
+    case 'md': return `durata infortuni ×${(1.12 - .04 * l).toFixed(2)} · recupero +${l * 5}%`;
+    case 'yo': return `giovani più forti (+${l * 3} di qualità) · ${l >= 4 ? 'fino a 4' : l >= 2 ? 'fino a 3' : 'fino a 2'} arrivi l’anno`;
+    case 'lab': return `conoscenza degli osservatori ×${(.7 + l * .12).toFixed(2)} a settimana`;
+    case 'mkt': return `vendite ×${l} rispetto al livello 1`;
+  }
+}
+SCREENS.societa = g => {
+  const Wd = g.W, u = userTeam(Wd);
+  const cards = FAC_KEYS.map(k => {
+    const l = u.fac[k], to = l + 1, why = canBuild(u, k), here = u.proj && u.proj.k === k;
+    const pr = here ? `<div style="margin-top:8px"><div class="row sp"><small>Cantiere: livello ${u.proj.to}</small><small>${u.proj.left} sett. alla fine</small></div>${bar(u.proj.tot - u.proj.left, u.proj.tot, 'var(--acc)')}</div>` : '';
+    const next = l < 5 ? `<p class="mut" style="margin:6px 0 0"><small>Livello ${to}: ${facEffect(u, k, to)}<br>Costo ${money(facCost(k, to))} · ${facWeeks(k, to)} settimane · manutenzione ${money(facUpkeep(k, to))} l’anno</small></p>` : '<p class="mut" style="margin:6px 0 0"><small>Livello massimo raggiunto.</small></p>';
+    return `<div class="card fac"><div class="row sp"><h3 style="margin:0">${FAC[k].ic} ${FAC[k].n}</h3>${facLvl(u, k)}</div>
+      <p style="margin:6px 0 0"><small>${FAC[k].d}</small></p>
+      <p style="margin:6px 0 0"><small>Ora: ${facEffect(u, k, l)}${k === 'st' && here ? ` (${seats(u).toLocaleString('it-IT')} durante i lavori)` : ''}</small></p>${next}${pr}
+      ${l < 5 && !here ? `<div class="row" style="margin-top:8px"><button class="btn sm ${why ? '' : 'pri'}" data-act="build" data-k="${k}" ${why ? `disabled title="${esc(why)}"` : ''}>${why && why !== 'Budget insufficiente' ? esc(why) : 'Avvia lavori · ' + money(facCost(k, to))}</button></div>` : ''}</div>`;
+  }).join('');
+  return head('Strutture', `<span class="pill">Saldo <b class="${u.bal < 0 ? 'bad' : ''}">${money(u.bal)}</b></span><span class="pill">Manutenzione ${money(upkeepYear(u))}/anno</span>`) +
+    `<p class="mut" style="margin:0">Un cantiere per volta: si paga all’avvio e la struttura sale di livello a lavori finiti. Ogni livello costa anche in manutenzione, ogni settimana. Durante i lavori allo stadio entra solo l’80% del pubblico.</p><div class="grid g3">${cards}</div>`;
+};
+A.build = el => {
+  const Wd = W(), u = userTeam(Wd), k = el.dataset.k, why = canBuild(u, k);
+  if (why) return toast(why);
+  const to = u.fac[k] + 1;
+  modal(`<h3>${FAC[k].ic} ${FAC[k].n}: livello ${to}</h3><p>Costo <b>${money(facCost(k, to))}</b>, pagati subito. Lavori per <b>${facWeeks(k, to)} settimane</b>. Poi la manutenzione sale a ${money(facUpkeep(k, to))} l’anno.</p><p class="mut">${facEffect(u, k, to)}</p><div class="row"><button class="btn pri" data-act="buildOk" data-k="${k}">Avvia i lavori</button><button class="btn" data-act="close">Annulla</button></div>`);
+};
+A.buildOk = el => {
+  const Wd = W(), u = userTeam(Wd), k = el.dataset.k;
+  if (canBuild(u, k)) { closeModal(); return toast(canBuild(u, k)); }
+  startProj(u, k); closeModal();
+  msg(Wd, 'board', `Cantiere aperto: ${FAC[k].n}`, `I lavori dureranno ${u.proj.tot} settimane.`);
+  toast('Lavori avviati'); rerender();
 };
 
 // ---------- CLUB ----------
@@ -400,7 +432,8 @@ SCREENS.club = g => {
   const t = Wd.teams[id]; if (!t) return SCREENS.lavoro(g);
   const mine = id === Wd.user.team;
   const tro = [...Wd.hist.champions, ...Wd.hist.cups, ...Wd.hist.euro].filter(e => e.w === id);
-  return head(`<span class="row">${crest(t, 56)} ${esc(t.n)}</span>`) + `<div class="grid g2"><div class="card"><p style="margin:0">${DIV_NAME[t.div]} di ${t.reg} · ${esc(t.city)}<br>Stadio da ${t.stad.toLocaleString('it-IT')} posti · reputazione ${t.rep} · allenatore ${esc(t.mgr?.n || '—')}<br>Forza ${teamOvr(Wd, t)} · modulo ${esc(t.tac.f)}${mine ? '' : ` · budget ${money(t.bal)}`}</p></div>
+  return head(`<span class="row">${crest(t, 56)} ${esc(t.n)}</span>`) + `<div class="grid g2"><div class="card row" style="align-items:flex-start">${kit(t, 56)}<p style="margin:0">${DIV_NAME[t.div]} di ${t.reg} · ${esc(t.city)}<br>${esc(t.sn || 'Stadio')} da ${t.stad.toLocaleString('it-IT')} posti${t.fy ? ` · fondato nel ${t.fy}` : ''} · reputazione ${t.rep} · allenatore ${esc(t.mgr?.n || '—')}<br>Forza ${teamOvr(Wd, t)} · modulo ${esc(t.tac.f)}${mine ? '' : ` · budget ${money(t.bal)}`}</p></div>
+    <div class="card"><h3>Strutture</h3>${FAC_KEYS.map(k => `<div class="row sp"><span>${FAC[k].ic} ${FAC[k].n}${t.proj && t.proj.k === k ? ' <small class="mut">(lavori in corso)</small>' : ''}</span>${facLvl(t, k)}</div>`).join('')}</div>
     <div class="card"><h3>Bacheca</h3>${tro.length ? tro.map(e => `<span class="pill">🏆 ${esc(e.n)} ${e.s}</span>`).join(' ') : '<p class="mut" style="margin:0">Ancora nessun trofeo.</p>'}</div></div>` +
     (mine ? '' : squadTable(Wd, t.pl, { team: t }));
 };

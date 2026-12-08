@@ -1,11 +1,11 @@
 // Avvio, navigazione, nuova carriera, avanzamento delle settimane.
-import { initSpecies, SPECIES, REGIONS, spriteURL } from './data.js';
+import { initSpecies, SPECIES, REGIONS, spriteURL, HOME, homeOf } from './data.js';
 import { seed, rnd } from './rng.js';
-import { makeWorld, teamOvr, DIV_NAME, DIVS } from './world.js';
+import { makeWorld, teamOvr, DIV_NAME, DIVS, CITIES, COLORS, PATTERNS, weakestLast, foundClub } from './world.js';
 import { team, slotLabel, windowOpen, leagueId, sortTable } from './comps.js';
 import { startCareer, prepareSlot, runSlot, newSeason, userTeam, slotCode } from './season.js';
 import * as store from './store.js';
-import { esc, crest, money, modal, closeModal, toast, sprite, tName, boardName } from './ui.js';
+import { esc, crest, kit, CREST_SHAPE_NAME, CREST_PAT_NAME, CREST_SYM, KIT_NAME, money, modal, closeModal, toast, sprite, tName, boardName } from './ui.js';
 import { SCREENS, A, NAV, unreadCount } from './screens.js';
 import { liveView, startLive } from './live.js';
 import { draftView } from './draftui.js';
@@ -59,7 +59,7 @@ async function fillSaves() {
     el.innerHTML = l.length ? l.map(s => `<div class="save"><span class="sw" style="background:${esc(s.c1)}"></span><div style="flex:1"><b>${esc(s.team)}</b><div class="mut" style="font-size:13px">${esc(s.name)} · stagione ${s.season} · ${new Date(s.at).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}</div></div><button class="btn sm pri" data-act="loadSave" data-slot="${esc(s.slot)}">Carica</button><button class="btn sm danger" data-act="delSave" data-slot="${esc(s.slot)}" aria-label="Elimina">✕</button></div>`).join('') : '<p class="mut">Nessuna carriera salvata in questo browser.</p>';
   } catch { el.innerHTML = '<p class="mut">Questo browser non consente di salvare: potrai comunque esportare la carriera dalle impostazioni.</p>'; }
 }
-A.newCareer = () => { G.wiz = { step: 1, name: 'Allenatore', reg: 'Galar', div: 2, team: null, seed: Math.floor(Math.random() * 1e9) }; G.scr = 'wizard'; render(); };
+A.newCareer = () => { G.wiz = { step: 1, mode: 'pick', name: 'Allenatore', reg: 'Galar', div: 2, team: null, seed: Math.floor(Math.random() * 1e9), f: null }; G.scr = 'wizard'; render(); };
 A.goDraft = () => { G.scr = 'draft'; G.draft = null; render(); };
 A.toTitle = () => { stopLive(); G.scr = 'title'; G.W = null; location.hash = ''; render(); };
 A.loadSave = async el => {
@@ -82,7 +82,8 @@ function wizardView() {
   const z = G.wiz;
   if (!preview || preview.seed !== z.seed) { seed(z.seed); preview = makeWorld(z.seed); preview.seed = z.seed; }
   const W = preview;
-  const steps = ['Allenatore', 'Club', 'Conferma'];
+  const found = z.mode === 'found';
+  const steps = found ? ['Allenatore', 'Club', 'Stemma e divisa', 'Conferma'] : ['Allenatore', 'Club', 'Conferma'];
   const head = `<div class="row" style="gap:6px">${steps.map((s, i) => `<span class="tag" style="${z.step === i + 1 ? 'background:var(--acc);color:#111' : ''}">${i + 1}. ${s}</span>`).join('')}</div>`;
   let body = '';
   if (z.step === 1) body = `<h2>Chi sei?</h2>
@@ -90,10 +91,11 @@ function wizardView() {
     <p class="mut">Il mondo di gioco viene generato da un seme: stesso seme, stessi club e stessi giocatori.</p>
     <div class="row"><label class="f">Seme del mondo<input type="number" value="${z.seed}" data-ch="wizSeed"></label><button class="btn" data-act="wizReseed" style="align-self:end">Nuovo mondo</button></div>
     <div class="row"><button class="btn pri" data-act="wizNext">Avanti</button><button class="btn ghost" data-act="toTitle">Indietro</button></div>`;
-  if (z.step === 2) {
+  if (found) body = founderStep(W, z);
+  else if (z.step === 2) {
     const ids = W.regions[z.reg].divs[z.div];
     const rows = ids.map(id => W.teams[id]).sort((a, b) => teamOvr(W, b) - teamOvr(W, a));
-    body = `<h2>Scegli la tua squadra</h2>
+    body = `<h2>Scegli la tua squadra</h2>${modeSwitch(z)}
       <div class="row">${REGIONS.map(r => `<button class="btn sm ${r === z.reg ? 'pri' : ''}" data-act="wizReg" data-r="${r}">${r}</button>`).join('')}</div>
       <div class="row">${DIV_NAME.slice(0, DIVS).map((d, i) => `<button class="btn sm ${i === z.div ? 'pri' : ''}" data-act="wizDiv" data-d="${i}">${d}</button>`).join('')}</div>
       <div class="grid g3">${rows.map((t, i) => `<button class="card" data-act="wizTeam" data-id="${t.id}" style="text-align:left;cursor:pointer;${z.team === t.id ? 'border-color:var(--acc);background:#1d1a08' : ''}">
@@ -102,7 +104,7 @@ function wizardView() {
         <div class="row" style="margin-top:6px;gap:2px">${t.xi.slice(0, 11).map(id => sprite(W.players[id].sp)).join('')}</div></button>`).join('')}</div>
       <div class="row"><button class="btn pri" data-act="wizNext" ${z.team == null ? 'disabled' : ''}>Avanti</button><button class="btn ghost" data-act="wizBack">Indietro</button></div>`;
   }
-  if (z.step === 3) {
+  if (!found && z.step === 3) {
     const t = W.teams[z.team];
     const rank = W.regions[t.reg].divs[t.div].slice().sort((a, b) => teamOvr(W, W.teams[b]) - teamOvr(W, W.teams[a])).indexOf(t.id) + 1;
     body = `<h2>Pronto per la firma</h2>
@@ -117,14 +119,106 @@ A.wizSeed = el => { G.wiz.seed = Math.abs(parseInt(el.value) || 1); G.wiz.team =
 A.wizReseed = () => { G.wiz.seed = Math.floor(Math.random() * 1e9); G.wiz.team = null; render(); };
 A.wizNext = () => { G.wiz.step++; render(); };
 A.wizBack = () => { G.wiz.step--; render(); };
-A.wizReg = el => { G.wiz.reg = el.dataset.r; G.wiz.team = null; render(); };
+A.wizReg = el => { G.wiz.reg = el.dataset.r; G.wiz.team = null; if (G.wiz.f) G.wiz.f = newFounder(G.wiz.reg); render(); };
 A.wizDiv = el => { G.wiz.div = +el.dataset.d; G.wiz.team = null; render(); };
 A.wizTeam = el => { G.wiz.team = +el.dataset.id; render(); };
 A.wizGo = async () => {
-  const W = preview; preview = null;
-  startCareer(W, { name: G.wiz.name, team: G.wiz.team });
+  const W = preview, z = G.wiz;
+  if (z.mode === 'found' && founderError(W, z)) return toast(founderError(W, z));
+  preview = null;
+  if (z.mode === 'found') { const r = foundClub(W, { ...z.f, reg: z.reg }); startCareer(W, { name: z.name, team: r.t.id, founded: r.old }); }
+  else startCareer(W, { name: z.name, team: z.team });
   G.W = W; G.slot = 'c' + Date.now(); G.scr = 'game'; G.view = 'inbox'; G.arg = null;
   await autosave(); render();
+};
+
+// ---------- fondare un club ----------
+const PALETTE = [...new Set([...COLORS, '#ffd400', '#00a86b', '#ff69b4', '#40e0d0', '#a0522d', '#9acd32', '#ff4500', '#000080', '#4b0082', '#c0c0c0'])];
+const citiesOf = reg => Object.keys(HOME).filter(r => HOME[r] === reg).flatMap(r => CITIES[r]);
+const mascots = {};
+function mascotsOf(reg) {
+  if (mascots[reg]) return mascots[reg];
+  const seen = new Set(), out = [];
+  SPECIES.forEach((s, i) => { if (homeOf(s.reg) === reg && !seen.has(s.n)) { seen.add(s.n); out.push(i); } });
+  return mascots[reg] = out.sort((a, b) => SPECIES[a].n.localeCompare(SPECIES[b].n));
+}
+function newFounder(reg) {
+  const city = citiesOf(reg)[0], pal = PALETTE;
+  return { n: `${city} FC`, sh: city.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase(), city, sn: `Stadio di ${city}`, c1: pal[0], c2: '#ffffff', kit: 0, fy: new Date().getFullYear(), cr: { s: 0, p: 1, y: 'star', m: mascotsOf(reg)[0], yr: 1 } };
+}
+const modeSwitch = z => `<div class="row" style="margin:6px 0 12px"><button class="btn sm ${z.mode === 'pick' ? 'pri' : ''}" data-act="wizMode" data-m="pick">Allena un club esistente</button><button class="btn sm ${z.mode === 'found' ? 'pri' : ''}" data-act="wizMode" data-m="found">Fonda un nuovo club</button></div>`;
+function founderError(W, z) {
+  const f = z.f, old = weakestLast(W, z.reg);
+  if (!f.n.trim()) return 'Dai un nome al club';
+  if (W.teams.some(t => t !== old && t.n.toLowerCase() === f.n.trim().toLowerCase())) return 'Esiste già un club con questo nome';
+  if (!/^[A-Z0-9]{2,4}$/.test(f.sh)) return 'La sigla va da 2 a 4 lettere o cifre';
+  if (!f.sn.trim()) return 'Dai un nome allo stadio';
+  return null;
+}
+function founderStep(W, z) {
+  z.f ||= newFounder(z.reg);
+  const f = z.f, old = weakestLast(W, z.reg), t = { ...f, id: 'new' };
+  const nav = (ok = true) => `<div class="row"><button class="btn pri" data-act="wizNext" ${ok ? '' : 'disabled'}>Avanti</button><button class="btn ghost" data-act="wizBack">Indietro</button></div>`;
+  const prev = `<div class="card prev">${crest(t, 120)}<div style="margin-top:6px">${kit(t, 90)}</div><h3 style="margin:6px 0 0">${esc(f.n)}</h3><small class="mut">${esc(f.city)} · ${esc(f.sn)}</small></div>`;
+  const sw = (k) => `<div class="swatches">${PALETTE.map(c => `<button style="background:${c}" class="${f[k] === c ? 'on' : ''}" data-act="fzSet" data-k="${k}" data-v="${c}" title="${c}"></button>`).join('')}<input type="color" value="${f[k]}" data-ch="fzCol" data-k="${k}" title="Altro colore"></div>`;
+  if (z.step === 2) {
+    const err = founderError(W, z);
+    return `<h2>Fonda il tuo club</h2>${modeSwitch(z)}
+      <div class="row">${REGIONS.map(r => `<button class="btn sm ${r === z.reg ? 'pri' : ''}" data-act="wizReg" data-r="${r}">${r}</button>`).join('')}</div>
+      <p class="mut">Il nuovo club parte da ${DIV_NAME[DIVS - 1]} di ${z.reg}: prende il posto di <b>${esc(old.n)}</b> (forza ${teamOvr(W, old)}, la più bassa del girone), che fallisce e libera i suoi giocatori. La rosa iniziale viene creata in automatico; strutture tutte al livello 1, stadio da 3.000 posti e un budget di ${money(2.5)}.</p>
+      <div class="founder"><div class="card">
+        <label class="f">Nome del club<input type="text" maxlength="30" value="${esc(f.n)}" data-ch="fz" data-k="n"></label>
+        <div class="row"><small class="mut">Suggerimenti:</small>${PATTERNS.slice(0, 8).map(pt => { const v = pt.replace('{c}', f.city); return `<button class="btn sm ghost" data-act="fzSet" data-k="n" data-v="${esc(v)}">${esc(v)}</button>`; }).join('')}</div>
+        <div class="row"><label class="f">Città<select data-ch="fzCity">${citiesOf(z.reg).map(c => `<option ${c === f.city ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+        <label class="f">Sigla<input type="text" maxlength="4" value="${esc(f.sh)}" data-ch="fz" data-k="sh" style="width:80px;text-transform:uppercase"></label>
+        <label class="f">Anno di fondazione<input type="number" min="1850" max="2100" value="${f.fy}" data-ch="fz" data-k="fy" style="width:110px"></label></div>
+        <label class="f">Nome dello stadio<input type="text" maxlength="34" value="${esc(f.sn)}" data-ch="fz" data-k="sn"></label>
+        ${err ? `<p class="bad" style="margin:6px 0 0">${esc(err)}</p>` : ''}
+      </div>${prev}</div>${nav(!err)}`;
+  }
+  if (z.step === 3) {
+    const shapes = CREST_SHAPE_NAME.map((nm, i) => `<button class="${(f.cr.s || 0) === i ? 'on' : ''}" data-act="fzCr" data-k="s" data-v="${i}" title="${nm}">${crest({ ...t, id: 's' + i, cr: { ...f.cr, s: i, y: '' } }, 30)}</button>`).join('');
+    const pats = CREST_PAT_NAME.map((nm, i) => `<button class="${(f.cr.p || 0) === i ? 'on' : ''}" data-act="fzCr" data-k="p" data-v="${i}" title="${nm}">${crest({ ...t, id: 'p' + i, cr: { ...f.cr, p: i, y: '' } }, 30)}</button>`).join('');
+    const syms = Object.entries(CREST_SYM).map(([k, nm]) => `<button class="${(f.cr.y || '') === k ? 'on' : ''}" data-act="fzCr" data-k="y" data-v="${k}" title="${nm}">${crest({ ...t, id: 'y' + k, cr: { ...f.cr, y: k } }, 30)}<br><small>${nm}</small></button>`).join('');
+    const kits = KIT_NAME.map((nm, i) => `<button class="${(f.kit || 0) === i ? 'on' : ''}" data-act="fzSet" data-k="kit" data-v="${i}" title="${nm}">${kit({ ...t, id: 'k' + i, kit: i }, 40)}<br><small>${nm}</small></button>`).join('');
+    return `<h2>Stemma e divisa</h2>
+      <div class="founder"><div class="card">
+        <h3>Colore principale</h3>${sw('c1')}
+        <h3 style="margin-top:12px">Colore secondario</h3>${sw('c2')}
+        <h3 style="margin-top:12px">Divisa</h3><div class="optrow">${kits}</div>
+        <h3 style="margin-top:12px">Forma dello stemma</h3><div class="optrow">${shapes}</div>
+        <h3 style="margin-top:12px">Disegno</h3><div class="optrow">${pats}</div>
+        <h3 style="margin-top:12px">Simbolo</h3><div class="optrow">${syms}</div>
+        ${f.cr.y === 'mon' ? `<label class="f" style="margin-top:8px">Pokémon simbolo<select data-ch="fzMon">${mascotsOf(z.reg).map(i => `<option value="${i}" ${f.cr.m === i ? 'selected' : ''}>${esc(SPECIES[i].n)}</option>`).join('')}</select></label>` : ''}
+        <div class="row" style="margin-top:10px"><label class="row" style="gap:6px"><input type="checkbox" ${f.cr.yr ? 'checked' : ''} data-ch="fzYr"> Anno di fondazione nello stemma</label><label class="row" style="gap:6px"><input type="checkbox" ${f.cr.h ? '' : 'checked'} data-ch="fzCode"> Sigla nello stemma</label></div>
+      </div>${prev}</div>${nav()}`;
+  }
+  // conferma
+  return `<h2>Pronto a fondare il club</h2>
+    <div class="card row">${crest(t, 72)}${kit(t, 64)}<div><h2>${esc(f.n)}</h2><p class="mut" style="margin:4px 0">${DIV_NAME[DIVS - 1]} di ${z.reg} · ${esc(f.city)} · ${esc(f.sn)} (3.000 posti) · fondato nel ${f.fy}</p><p style="margin:0">Presidente e allenatore: <b>${esc(z.name)}</b></p></div></div>
+    <p class="mut">${esc(old.n)} fallisce e lascia il posto al tuo club. La rosa di partenza viene generata adesso, al livello dell’ultima divisione. Obiettivo dei soci: la promozione entro tre stagioni.</p>
+    <div class="row"><button class="btn pri" data-act="wizGo">Fonda il club e inizia</button><button class="btn ghost" data-act="wizBack">Indietro</button></div>`;
+}
+A.wizMode = el => { G.wiz.mode = el.dataset.m; G.wiz.team = null; render(); };
+A.fz = el => {
+  const f = G.wiz.f, k = el.dataset.k;
+  if (k === 'sh') f.sh = el.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  else if (k === 'fy') f.fy = Math.max(1850, Math.min(2100, parseInt(el.value) || f.fy));
+  else f[k] = el.value.trim();
+  render();
+};
+A.fzSet = el => { const f = G.wiz.f, k = el.dataset.k; f[k] = k === 'kit' ? +el.dataset.v : el.dataset.v; render(); };
+A.fzCol = el => { G.wiz.f[el.dataset.k] = el.value; render(); };
+A.fzCr = el => { const v = el.dataset.v; G.wiz.f.cr[el.dataset.k] = el.dataset.k === 'y' ? v : +v; render(); };
+A.fzMon = el => { G.wiz.f.cr.m = +el.value; render(); };
+A.fzYr = el => { G.wiz.f.cr.yr = el.checked ? 1 : 0; render(); };
+A.fzCode = el => { G.wiz.f.cr.h = el.checked ? 0 : 1; render(); };
+A.fzCity = el => {
+  const f = G.wiz.f, oc = f.city, c = el.value;
+  if (f.n.includes(oc)) f.n = f.n.replace(oc, c);
+  if (f.sn.includes(oc)) f.sn = f.sn.replace(oc, c);
+  if (f.sh === oc.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase()) f.sh = c.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase();
+  f.city = c; render();
 };
 
 // ---------- guscio del gioco ----------

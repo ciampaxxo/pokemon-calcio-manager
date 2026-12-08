@@ -1,5 +1,6 @@
 // Salvataggi nel browser (IndexedDB). Se il browser non lo consente, il gioco funziona lo stesso senza salvare.
 import { getSeed, seed } from './rng.js';
+import { ensureFac } from './facilities.js';
 const DB = 'pokemon-calcio-manager', ST = 'saves';
 let dbp = null;
 function db() {
@@ -33,6 +34,7 @@ export function unpack(txt) {
   if (!o || !o.W || !o.W.teams) throw new Error('File non valido');
   if ((o.W.v || 1) < 4) throw new Error('salvataggio di una versione precedente (rose da 24, evoluzioni): non è più compatibile');
   seed(o.rng || 1);
+  ensureFac(o.W);
   return o.W;
 }
 export async function save(slot, W) { return tx('readwrite', s => s.put({ meta: meta(W), data: pack(W) }, slot)); }

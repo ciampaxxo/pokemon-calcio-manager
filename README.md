@@ -18,8 +18,26 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
 - Da gestire:
   - rosa, tattiche (modulo, stile, ritmo, linea, pressione, rigoristi), allenamento con focus e intensità;
   - giovanili, staff, osservatori per regione, mercato con trattative e contratti;
-  - rinnovi, cessioni, finanze, strutture e sponsor;
+  - rinnovi, cessioni, finanze e sponsor;
+  - le strutture della società (vedi sotto);
   - fiducia della dirigenza, esoneri e offerte di lavoro.
+- **Strutture.** Ogni club ha sei strutture, dal livello 1 al 5:
+
+  | Struttura | Effetto |
+  | --- | --- |
+  | Stadio | più posti (da 3.000 a 60.000) e biglietti più cari |
+  | Palestra | crescita in allenamento, meno infortuni nelle sedute |
+  | Centro Pokémon | infortuni più brevi, recupero più rapido |
+  | Pensione Pokémon | giovani più forti e più numerosi |
+  | Laboratorio | osservatori più veloci |
+  | Poké Market | merchandising, che rende di più con reputazione alta e Pokémon unici o leggendari in rosa |
+
+  Si migliorano con un cantiere alla volta: si paga all'avvio e i lavori durano da 6 a 36 settimane. Ogni livello ha poi una manutenzione settimanale; durante i lavori allo stadio entra l'80% del pubblico. Anche i club della CPU costruiscono quando hanno i soldi.
+- **Fondare un club.** Nella nuova carriera si può fondare un club invece di sceglierne uno esistente:
+  - si scelgono la regione, il nome, la città, la sigla, l'anno di fondazione, lo stadio, i colori, la divisa e lo stemma (forma, disegno, simbolo o Pokémon simbolo);
+  - il club prende il posto del più debole dell'ultima divisione della regione, che fallisce e libera i suoi giocatori;
+  - la rosa iniziale è creata in automatico, giovane e da bassa classifica; le strutture partono tutte dal livello 1;
+  - i soci chiedono la promozione entro tre stagioni: fino ad allora il fondatore non può essere esonerato.
 - Le partite si giocano in diretta, con cambi e tattica a gara in corso, oppure si simulano.
 - I Pokémon crescono in allenamento e invecchiano. Squalifiche dopo 6 gialli o un rosso (una giornata), infortuni brevi: 15 giocatori bastano per una stagione.
 
@@ -62,6 +80,7 @@ node tests/world.test.mjs      # generazione del mondo
 node tests/engine.test.mjs 1200  # taratura del motore partita
 node tests/season.test.mjs 2   # due stagioni complete simulate
 node tests/rarity.test.mjs     # forme uniche, copie, rose da 15, massimo 2 leggendari per club
+node tests/clubs.test.mjs      # strutture, cantieri della CPU, club fondato, salvataggi vecchi
 ```
 
 ## Struttura
@@ -72,6 +91,7 @@ node tests/rarity.test.mjs     # forme uniche, copie, rose da 15, massimo 2 legg
 | `js/world.js` | Generazione di club e giocatori |
 | `js/engine.js` | Motore partita a zone, minuto per minuto |
 | `js/comps.js` | Competizioni e calendario |
+| `js/facilities.js` | Strutture: costi, cantieri, manutenzione, effetti |
 | `js/season.js` | Avanzamento: allenamento, finanze, mercato, dirigenza, fine stagione |
 | `js/screens.js` | Le schermate della carriera |
 | `js/live.js` | La partita in diretta |

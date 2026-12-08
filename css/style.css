@@ -190,3 +190,11 @@ th[data-sort]{cursor:pointer}th[data-sort]:hover{color:var(--ink)}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--acc);color:#111;padding:10px 18px;border-radius:8px;font-weight:600;z-index:60;max-width:90vw;box-shadow:0 6px 24px #000a}
 .loading{min-height:100vh;min-height:100dvh;display:grid;place-items:center;font:700 28px var(--hd);text-transform:uppercase}
 @media(prefers-reduced-motion:no-preference){.parade{animation:none}.toast{animation:pop .2s ease-out}@keyframes pop{from{transform:translate(-50%,10px);opacity:0}}}
+/* strutture */
+.lvl{display:inline-flex;gap:3px}.lvl i{width:10px;height:10px;border-radius:2px;background:var(--ln)}.lvl i.on{background:var(--acc)}
+.fac h3{font-size:1rem}
+/* fondazione del club */
+.swatches{display:flex;flex-wrap:wrap;gap:6px}.swatches button{width:28px;height:28px;border-radius:6px;border:2px solid #0006;cursor:pointer;padding:0}.swatches button.on{outline:3px solid var(--acc);outline-offset:1px}
+.optrow{display:flex;flex-wrap:wrap;gap:6px}.optrow button{background:var(--bg2,#1b1f27);border:1px solid var(--ln);border-radius:8px;padding:4px;cursor:pointer;color:inherit;min-width:40px}.optrow button.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.founder{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:16px}.founder .prev{position:sticky;top:10px;text-align:center}
+@media(max-width:800px){.founder{grid-template-columns:1fr}.founder .prev{position:static;order:-1}}

@@ -1,6 +1,6 @@
 // Generato da tools/make-sw.py: non modificarlo a mano.
 // Prima la rete per la pagina (così gli aggiornamenti arrivano), la cache per tutto il resto; offline tutto dalla cache.
-const CACHE = 'pcm-94fe38e9e4b5';
+const CACHE = 'pcm-30e2c2587c30';
 const FILES = [
 "./",
 "index.html",
@@ -12,6 +12,7 @@ const FILES = [
 "js/draft.js",
 "js/draftui.js",
 "js/engine.js",
+"js/facilities.js",
 "js/live.js",
 "js/pitch.js",
 "js/rng.js",

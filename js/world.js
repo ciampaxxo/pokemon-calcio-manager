@@ -1,6 +1,7 @@
 // Creazione del mondo: regioni, divisioni, club, giocatori. Più le funzioni sui giocatori.
 import { REGIONS, HOME, homeOf, ROLES, ATTR, FORMATIONS, SPECIES, roleFit, roleOvr, TYPES } from './data.js';
 import { rnd, ri, pick, chance, clamp, shuffle, gauss, wpick } from './rng.js';
+import { ensureFac } from './facilities.js';
 
 export let DIVS = +(globalThis.PCM_DIVS || 4);
 export const TEAMS_PER_DIV = 10;
@@ -20,8 +21,8 @@ export const CITIES = {
   Galar: ['Postwick', 'Wedgehurst', 'Motostoke', 'Turffield', 'Hulbury', 'Hammerlocke', 'Stow-on-Side', 'Ballonlea', 'Circhester', 'Spikemuth', 'Wyndon', 'Freezington'],
   Paldea: ['Mesagoza', 'Cabo Poco', 'Los Platos', 'Cortondo', 'Artazon', 'Levincia', 'Cascarrafa', 'Porto Marinada', 'Medali', 'Montenevera', 'Alfornada', 'Zapapico', 'Glaseado']
 };
-const PATTERNS = ['{c} FC', 'Atletico {c}', 'Real {c}', 'Sporting {c}', 'Dinamo {c}', '{c} United', 'Olimpica {c}', 'Racing {c}', '{c} Rovers', 'Inter {c}', 'Union {c}', '{c} City', 'Calcio {c}', 'Vis {c}', 'Virtus {c}', '{c} Wanderers'];
-const COLORS = ['#c8102e', '#0b3d91', '#1d7a3e', '#111111', '#6c2a8c', '#e86f1c', '#f2c230', '#5b9bd5', '#7a1f2b', '#0e7c7b', '#ffffff', '#8a8d91', '#d6336c', '#2f4f4f'];
+export const PATTERNS = ['{c} FC', 'Atletico {c}', 'Real {c}', 'Sporting {c}', 'Dinamo {c}', '{c} United', 'Olimpica {c}', 'Racing {c}', '{c} Rovers', 'Inter {c}', 'Union {c}', '{c} City', 'Calcio {c}', 'Vis {c}', 'Virtus {c}', '{c} Wanderers'];
+export const COLORS = ['#c8102e', '#0b3d91', '#1d7a3e', '#111111', '#6c2a8c', '#e86f1c', '#f2c230', '#5b9bd5', '#7a1f2b', '#0e7c7b', '#ffffff', '#8a8d91', '#d6336c', '#2f4f4f'];
 const FIRST = ['Ash', 'Brock', 'Misty', 'Gary', 'Erika', 'Koga', 'Blaine', 'Sabrina', 'Bruno', 'Lance', 'Karen', 'Will', 'Clair', 'Jasmine', 'Pryce', 'Morty', 'Chuck', 'Norman', 'Flannery', 'Wallace', 'Winona', 'Roxanne', 'Wattson', 'Sidney', 'Phoebe', 'Drake', 'Glacia', 'Cynthia', 'Roark', 'Gardenia', 'Maylene', 'Fantina', 'Byron', 'Candice', 'Volkner', 'Aaron', 'Bertha', 'Flint', 'Lucian', 'Cheren', 'Roxie', 'Burgh', 'Elesa', 'Clay', 'Skyla', 'Drayden', 'Marlon', 'Viola', 'Grant', 'Korrina', 'Ramos', 'Clemont', 'Valerie', 'Olympia', 'Wulfric', 'Hala', 'Olivia', 'Nanu', 'Hapu', 'Kukui', 'Milo', 'Nessa', 'Kabu', 'Bea', 'Allister', 'Opal', 'Gordie', 'Melony', 'Piers', 'Raihan', 'Leon', 'Katy', 'Brassius', 'Iono', 'Kofu', 'Larry', 'Ryme', 'Tulip', 'Grusha', 'Geeta', 'Rika', 'Poppy', 'Hassel'];
 const LAST = ['Oak', 'Elm', 'Birch', 'Rowan', 'Juniper', 'Sycamore', 'Magnolia', 'Sada', 'Turo', 'Kukui', 'Ivy', 'Willow', 'Cedar', 'Hawthorn', 'Bellis', 'Redwood', 'Holloway', 'Marsh', 'Stone', 'Brook', 'Field', 'Ridge', 'Vale', 'Crest', 'Harbor', 'Glen', 'Moor', 'Ash'];
 
@@ -278,6 +279,7 @@ export function makeWorld(seedVal) {
     const p = makePlayer(W, pickSpecies(role, 40 + rnd() * 25, age, pick(REGIONS), W.spc), age, { rep: 20 });
     W.fa.push(p.id);
   }
+  ensureFac(W);
   for (const t of W.teams) bestFormation(W, t);
   return W;
 }
@@ -328,3 +330,33 @@ export function teamOvr(W, t) {
 }
 export function primaryType(p) { return SPECIES[p.sp].ty[0]; }
 export { TYPES };
+
+// ---------- un club nuovo ----------
+// il club più debole dell'ultima divisione della regione fallisce: i suoi giocatori si svincolano
+// e il nuovo club ne prende il posto, con una rosa giovane da ultima divisione
+export function weakestLast(W, reg) {
+  return W.regions[reg].divs[DIVS - 1].map(id => W.teams[id]).sort((a, b) => teamOvr(W, a) - teamOvr(W, b))[0];
+}
+export function foundClub(W, o) {
+  const t = weakestLast(W, o.reg), old = t.n;
+  for (const id of t.pl.concat(t.yth || [])) { const p = W.players[id]; if (!p) continue; p.team = -1; p.yt = 0; p.sh = 0; p.con = { w: askWage(p, 20), y: 1 }; W.fa.push(id); }
+  Object.assign(t, {
+    n: o.n, sh: o.sh, city: o.city, sn: o.sn, c1: o.c1, c2: o.c2, kit: o.kit || 0, crest: o.cr.p || 0, cr: { ...o.cr }, fy: o.fy,
+    rep: 15, bal: 2.5, stad: CAP0, fnd: W.season,
+    fac: { st: 1, tr: 1, md: 1, yo: 1, lab: 1, mkt: 1, _v: 1 }, proj: null,
+    tac: { f: '4-4-2', style: 'equilibrato', tempo: 1, line: 1, press: 1, pen: null, fk: null, cap: null },
+    pl: [], yth: [], xi: [], bench: []
+  });
+  const C = W.spc || recount(W), q = DIV_Q[DIVS - 1] - 14;
+  for (const [role, n] of Object.entries(SQUAD)) for (let i = 0; i < n; i++) {
+    const age = ri(18, 27);
+    let sp = null;
+    for (let k = 0; k < 6 && (sp == null || SPECIES[sp].leg); k++) sp = pickSpecies(role, q + gauss() * 3, age, t.reg, C);
+    const p = makePlayer(W, sp, age, { reg: t.reg, rep: 20 });
+    p.team = t.id; p.con.y = ri(1, 3); t.pl.push(p.id);
+  }
+  t.yth = makeYouth(W, t, 3);
+  bestFormation(W, t);
+  return { t, old };
+}
+const CAP0 = 3000;

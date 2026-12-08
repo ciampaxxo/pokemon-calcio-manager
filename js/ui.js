@@ -20,19 +20,66 @@ export const money = v => v == null ? '—' : (Math.abs(v) >= 1 ? (Math.round(v 
 export const stars = n => { const s = Math.max(0, Math.min(5, Math.round(n / 12 * 5 * 2) / 2)); return `<span class="stars" title="Potenziale">${'★'.repeat(Math.floor(s))}${s % 1 ? '½' : ''}<span class="mut">${'☆'.repeat(5 - Math.ceil(s))}</span></span>`; };
 
 // lo stemma del club: scudo con i suoi colori, sei disegni diversi
+// stemma: forma, disegno, simbolo (anche un Pokémon), sigla e anno di fondazione
+export const CREST_SHAPES = [
+  'M3 3 H37 V22 C37 34 28 41 20 44 C12 41 3 34 3 22Z',
+  'M2 23 A18 20 0 1 0 38 23 A18 20 0 1 0 2 23Z',
+  'M3 3 H37 V17 L20 44 L3 17Z',
+  'M20 2 L38 12 V34 L20 44 L2 34 V12Z',
+  'M7 3 H33 Q37 3 37 7 V30 Q37 36 31 39 L20 44 L9 39 Q3 36 3 30 V7 Q3 3 7 3Z'
+];
+export const CREST_SHAPE_NAME = ['Scudo', 'Ovale', 'A punta', 'Esagono', 'Francese'];
+export const CREST_PAT_NAME = ['Pieno', 'Palo', 'Banda', 'Partito', 'Righe', 'Scaglione', 'Fasce', 'Inquartato'];
+export const CREST_SYM = { '': 'Nessuno', star: 'Stella', crown: 'Corona', ball: 'Poké Ball', bolt: 'Fulmine', flame: 'Fiamma', drop: 'Goccia', leaf: 'Foglia', mon: 'Pokémon' };
+const SYM = {
+  star: '<path d="M20 9 L23 17 L31.5 17.3 L24.8 22.6 L27.2 30.8 L20 26 L12.8 30.8 L15.2 22.6 L8.5 17.3 L17 17Z"/>',
+  crown: '<path d="M9 28 L8 13 L14 19 L20 10 L26 19 L32 13 L31 28Z"/>',
+  ball: '<circle cx="20" cy="20" r="10"/><path d="M10 20 H30" fill="none"/><circle cx="20" cy="20" r="3.2"/>',
+  bolt: '<path d="M23 7 L12 22 H19 L16 33 L28 17 H21Z"/>',
+  flame: '<path d="M20 7 C25 14 30 18 29 25 C28 31 24 33 20 33 C15 33 11 30 11 25 C11 20 15 18 15 13 C18 16 18 18 19 20 C21 16 21 11 20 7Z"/>',
+  drop: '<path d="M20 7 C25 15 29 20 29 25 A9 9 0 0 1 11 25 C11 20 15 15 20 7Z"/>',
+  leaf: '<path d="M10 30 C10 16 19 9 31 9 C31 21 24 30 10 30Z M10 30 L24 16" />'
+};
 export function crest(t, size = 30) {
   if (!t) return '';
-  if (t.nat) return `<svg class="crest" width="${size}" height="${size}" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="${t.c1}" stroke="#fff" stroke-width="2"/><text x="20" y="25" font-size="12" font-family="Saira Condensed,Arial Narrow" font-weight="700" fill="#fff" text-anchor="middle">${esc(t.sh)}</text></svg>`;
-  const c1 = t.c1, c2 = t.c2, k = (t.crest || 0) % 6, id = 'cr' + t.id + '_' + size;
-  const pat = [
-    `<rect x="0" y="0" width="40" height="46" fill="${c1}"/>`,
-    `<rect width="40" height="46" fill="${c1}"/><rect x="14" width="12" height="46" fill="${c2}"/>`,
-    `<rect width="40" height="46" fill="${c1}"/><path d="M0 30 L40 6 L40 18 L0 42Z" fill="${c2}"/>`,
-    `<rect width="20" height="46" fill="${c1}"/><rect x="20" width="20" height="46" fill="${c2}"/>`,
-    `<rect width="40" height="46" fill="${c1}"/><rect x="4" width="6" height="46" fill="${c2}"/><rect x="17" width="6" height="46" fill="${c2}"/><rect x="30" width="6" height="46" fill="${c2}"/>`,
-    `<rect width="40" height="46" fill="${c1}"/><path d="M0 14 L20 28 L40 14 L40 24 L20 38 L0 24Z" fill="${c2}"/>`
+  if (t.nat) return `<svg class="crest" width="${size}" height="${size}" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="${t.c1}" stroke="#fff" stroke-width="2"/><text x="20" y="25" font-size="12" font-family="Saira Condensed,Arial Narrow" font-weight="800" fill="#fff" text-anchor="middle">${esc(t.sh)}</text></svg>`;
+  const c1 = t.c1, c2 = t.c2, cr = t.cr || {}, k = (cr.p ?? (t.crest || 0)) % 8, id = 'cr' + t.id + '_' + size + (cr.p ?? '') + (cr.s ?? '');
+  const shape = CREST_SHAPES[(cr.s || 0) % CREST_SHAPES.length];
+  const pat = `<rect width="40" height="46" fill="${c1}"/>` + [
+    '',
+    `<rect x="14" width="12" height="46" fill="${c2}"/>`,
+    `<path d="M0 30 L40 6 L40 18 L0 42Z" fill="${c2}"/>`,
+    `<rect x="20" width="20" height="46" fill="${c2}"/>`,
+    `<rect x="4" width="6" height="46" fill="${c2}"/><rect x="17" width="6" height="46" fill="${c2}"/><rect x="30" width="6" height="46" fill="${c2}"/>`,
+    `<path d="M0 14 L20 28 L40 14 L40 24 L20 38 L0 24Z" fill="${c2}"/>`,
+    `<rect y="8" width="40" height="6" fill="${c2}"/><rect y="20" width="40" height="6" fill="${c2}"/><rect y="32" width="40" height="6" fill="${c2}"/>`,
+    `<rect x="20" width="20" height="22" fill="${c2}"/><rect y="22" width="20" height="24" fill="${c2}"/>`
   ][k];
-  return `<svg class="crest" width="${size}" height="${Math.round(size * 1.15)}" viewBox="0 0 40 46"><defs><clipPath id="${id}"><path d="M3 3 H37 V22 C37 34 28 41 20 44 C12 41 3 34 3 22Z"/></clipPath></defs><g clip-path="url(#${id})">${pat}</g><path d="M3 3 H37 V22 C37 34 28 41 20 44 C12 41 3 34 3 22Z" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="2"/><text x="20" y="22" font-size="10" font-family="Saira Condensed,Arial Narrow" font-weight="800" fill="#fff" stroke="#000" stroke-width="2.2" paint-order="stroke" text-anchor="middle">${esc(t.sh)}</text></svg>`;
+  let sym = '';
+  if (cr.y === 'mon' && cr.m != null && SPECIES[cr.m]) { const u = spriteURL(cr.m); if (u) sym = `<image href="${u}" x="7" y="6" width="26" height="26"/>`; }
+  else if (SYM[cr.y]) sym = `<g fill="#fff" stroke="#000" stroke-opacity=".6" stroke-width="1.4" stroke-linejoin="round">${SYM[cr.y]}</g>`;
+  const code = cr.h || (sym && size < 40) ? '' : sym
+    ? `<text x="20" y="38.5" font-size="7.5" font-family="Saira Condensed,Arial Narrow" font-weight="800" fill="#fff" stroke="#000" stroke-width="1.8" paint-order="stroke" text-anchor="middle">${esc(t.sh)}</text>`
+    : `<text x="20" y="22" font-size="10" font-family="Saira Condensed,Arial Narrow" font-weight="800" fill="#fff" stroke="#000" stroke-width="2.2" paint-order="stroke" text-anchor="middle">${esc(t.sh)}</text>`;
+  const yr = cr.yr && t.fy && size >= 40 ? `<text x="20" y="${sym ? 6.4 : 32}" font-size="4.6" font-family="Saira Condensed,Arial Narrow" font-weight="700" fill="#fff" stroke="#000" stroke-width="1" paint-order="stroke" text-anchor="middle">${t.fy}</text>` : '';
+  return `<svg class="crest" width="${size}" height="${Math.round(size * 1.15)}" viewBox="0 0 40 46"><defs><clipPath id="${id}"><path d="${shape}"/></clipPath></defs><g clip-path="url(#${id})">${pat}</g><path d="${shape}" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="2"/>${sym}${code}${yr}</svg>`;
+}
+// la divisa: maglia con disegno, nei due colori sociali
+export const KIT_NAME = ['Tinta unita', 'Strisce', 'Cerchi', 'Metà e metà', 'Fascia', 'Maniche', 'Banda'];
+export function kit(t, size = 60) {
+  const c1 = t.c1, c2 = t.c2, k = (t.kit || 0) % KIT_NAME.length, id = 'kt' + t.id + '_' + size + k;
+  const body = 'M13 4 L7 6 L1 14 L7 19 L10 16 V38 H30 V16 L33 19 L39 14 L33 6 L27 4 Q20 9 13 4Z';
+  const pat = [
+    '',
+    [12, 18, 24].map(x => `<rect x="${x}" width="3.5" height="40" fill="${c2}"/>`).join(''),
+    [12, 20, 28].map(y => `<rect y="${y}" width="40" height="4" fill="${c2}"/>`).join(''),
+    `<rect x="20" width="20" height="40" fill="${c2}"/>`,
+    `<path d="M10 9 L15 4 L32 36 L26 38Z" fill="${c2}"/>`,
+    `<path d="M0 0 H11 V40 H0Z M29 0 H40 V40 H29Z" fill="${c2}"/>`,
+    `<rect y="17" width="40" height="7" fill="${c2}"/>`
+  ][k];
+  const trim = `<path d="M13 4 Q20 9 27 4" fill="none" stroke="${k === 0 ? c2 : '#0000'}" stroke-width="2"/>`;
+  return `<svg class="kit" width="${size}" height="${size}" viewBox="0 0 40 40"><defs><clipPath id="${id}"><path d="${body}"/></clipPath></defs><g clip-path="url(#${id})"><rect width="40" height="40" fill="${c1}"/>${pat}</g>${trim}<path d="${body}" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="1.2"/></svg>`;
 }
 // nel tabellone: nome intero, o la sigla sugli schermi stretti
 export const boardName = t => `<span class="tnl">${esc(t.n)}</span><span class="tns">${esc(t.sh)}</span>`;
