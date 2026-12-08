@@ -90,7 +90,6 @@ export function aiMarket(W) {
     if (t.div <= 1 && rnd() < (t.div ? .35 : .55)) tryBuy(W, t, listed, idx, true);
   }
   aiLoans(W, ai);
-  userOffers(W);
 }
 // i club mettono in lista chi è di troppo o non serve più
 function listSurplus(W, t) {
@@ -213,17 +212,6 @@ function aiLoans(W, ai) {
     if (!to) continue;
     msg(W, 'offer', `Richiesta di prestito per ${pn(W, p)}`, `${to.n} (${['Prima', 'Seconda', 'Terza', 'Quarta'][to.div] || ''} Divisione di ${to.reg}) vorrebbe ${pn(W, p)} in prestito fino a fine stagione e si farebbe carico dello stipendio.`, [{ l: 'Accetta', a: 'acceptLoan', d: { p: p.id, t: to.id } }, { l: 'Rifiuta', a: 'dismiss' }], `loan-${p.id}-${W.season}-${W.week}`);
   }
-}
-// offerte spontanee per i giocatori dell'utente
-function userOffers(W) {
-  const u = userTeam(W); if (!u || rnd() > .3) return;
-  const ps = u.pl.map(id => W.players[id]).filter(p => p && !p.loan && !p.list && canLose(W, u, p)).sort((a, b) => ovr(b) - ovr(a)).slice(0, 10);
-  if (!ps.length) return;
-  const p = pick(ps), v = value(p);
-  const buyers = W.teams.filter(t => !isUser(W, t) && t.rep >= u.rep - 5 && t.bal * .5 >= v && !joinBlock(W, t, p) && teamOvr(W, t) <= ovr(p) + 6);
-  if (!buyers.length) return;
-  const b = pick(buyers), fee = Math.round(v * (1 + rnd() * .4) * 10) / 10;
-  msg(W, 'offer', `${b.n} vuole ${pn(W, p)}`, `${b.n} offre ${money(fee)} per ${pn(W, p)} (valore stimato ${money(v)}). Il giocatore non è in vendita, ma l'offerta è sul tavolo.`, [{ l: 'Accetta', a: 'acceptBid', d: { p: p.id, t: b.id, fee } }, { l: 'Rifiuta', a: 'dismiss' }], `bid-${p.id}-${W.season}-${W.week}`);
 }
 export function acceptLoan(W, d) {
   const p = W.players[d.p], t = W.teams[d.t], u = userTeam(W);

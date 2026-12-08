@@ -5,6 +5,7 @@ import { Match, shootout, pname } from './engine.js';
 import { buildCalendar, setupComps, computeQual, fixturesFor, record, needsShootout, afterSlot, setupTypeCup, team, leagueId, cupId, CL, EL, TC, COMP_NAME, sortTable, compWinner, compRunnerUp, windowOpen, slotLabel, playoffId } from './comps.js';
 import { rnd, ri, pick, chance, clamp, shuffle, gauss } from './rng.js';
 import { aiMarket, returnLoans, setBudgets, logTx, aiTarget, SQUAD_START, wageBill, acceptLoan, incomeYear } from './market.js';
+import { dayTick, windowClosed, payDues, preContracts } from './deals.js';
 import { FAC, facWeek, ticketMult, seats, injMult, recMult, trInjMult, labMult } from './facilities.js';
 
 // ---------- economia ----------
@@ -46,7 +47,9 @@ export function startCareer(W, opt) {
   };
   if (opt.team != null) { const t = W.teams[opt.team]; W.user.kn[t.reg] = 70; W.user.scoutReg = t.reg; t.mgr = { n: W.user.name, rep: W.user.rep, user: true }; }
   if (opt.founded) W.user.fnd = opt.team;
-  W.inbox = []; W.news = []; W.vac = []; W.sent = {};
+  W.inbox = []; W.news = []; W.vac = []; W.sent = {}; W.deals = []; W.dues = [];
+  // a inizio carriera tutti i contratti durano cinque stagioni
+  for (const p of Object.values(W.players)) if (p.team >= 0 && !p.yt) p.con.y = 5;
   newSeason(W, true);
   if (opt.founded) msg(W, 'board', `È nato ${W.teams[opt.team].n}`, `Il club che hai fondato prende il posto di ${opt.founded}, fallito in estate: i suoi giocatori sono ora svincolati. Si parte da ${DIV_NAME[DIVS - 1]}, con strutture al livello 1 e un budget di ${money(W.teams[opt.team].bal)}. I soci fondatori chiedono la promozione entro tre stagioni. Le strutture si migliorano dalla pagina Strutture.`);
   if (opt.founded) news(W, 'club', `${opt.founded} fallisce: al suo posto in ${DIV_NAME[DIVS - 1]} di ${W.teams[opt.team].reg} nasce ${W.teams[opt.team].n}, fondato da ${W.user.name}.`, [opt.team]);
@@ -92,7 +95,8 @@ export function newSeason(W, first) {
     autoPick(W, t, t.mgr && t.mgr.user);
   }
   if (!first) checkPromises(W);
-  W.negs = {};
+  if (!first) payDues(W);
+  W.day = 0;
   for (const p of Object.values(W.players)) { p.st = newStats(); p.ycAcc = 0; }
   // numeri di maglia
   for (const t of W.teams) assignNumbers(W, t);
@@ -282,8 +286,8 @@ function settle(W, f, r) {
     if (W.user.res.length > 200) W.user.res.shift();
   }
 }
-function earn(t, k, v) { t.bal += v; t.season.inc[k] = (t.season.inc[k] || 0) + v; }
-function spend(t, k, v) { t.bal -= v; t.season.exp[k] = (t.season.exp[k] || 0) + v; }
+export function earn(t, k, v) { t.bal += v; t.season.inc[k] = (t.season.inc[k] || 0) + v; }
+export function spend(t, k, v) { t.bal -= v; t.season.exp[k] = (t.season.exp[k] || 0) + v; }
 
 function finishSlot(W, P, results) {
   const slot = P.slot;
@@ -353,7 +357,9 @@ function finishSlot(W, P, results) {
   // premi coppe a eliminazione e internazionali
   prizes(W, slot, results);
   // mercato
-  if (windowOpen(W)) { aiMarket(W); if (u) incomingBids(W); }
+  const wasOpen = windowOpen(W);
+  if (wasOpen) aiMarket(W);
+  if (u) preContracts(W);
   freeAgentMarket(W);
   // osservatori
   if (W.user) {
@@ -364,8 +370,11 @@ function finishSlot(W, P, results) {
   if (u) boardCheck(W);
   if (userTeam(W)) weeklyMessages(W, slot);
   vacancies(W);
-  W.week++;
+  W.week++; W.day = 0;
   if (W.week === 4) W.phase = 'season';
+  // trattative: la finestra che chiude fa saltare quelle aperte; il lunedì porta le risposte attese
+  if (wasOpen && !windowOpen(W) && W.week < W.calendar.length) windowClosed(W);
+  if (userTeam(W) && W.week < W.calendar.length) dayTick(W);
   if (W.week >= W.calendar.length) endSeason(W);
 }
 
@@ -494,9 +503,12 @@ function weeklyMessages(W, slot) {
   const t = userTeam(W);
   const tired = t.pl.map(id => W.players[id]).filter(p => p && !p.inj && p.fit < 40);
   if (tired.length >= 3) msg(W, 'fit', 'Squadra stanca', `Il preparatore segnala ${tired.length} giocatori sotto il 40% di condizione (${tired.slice(0, 4).map(p => pname(W, p.id)).join(', ')}). Valuta un allenamento di recupero o qualche rotazione.`, null, `fit_${W.season}_${W.week}`);
-  if (W.week === 22) {
-    const exp = t.pl.map(id => W.players[id]).filter(p => p && p.con.y <= 1 && ovr(p) >= 60);
-    if (exp.length) msg(W, 'contract', 'Contratti in scadenza', `A fine stagione scadono i contratti di ${exp.map(p => pname(W, p.id)).join(', ')}. Rinnovali dalla scheda del giocatore, altrimenti se ne andranno a parametro zero.`, null, `exp_${W.season}`);
+  // contratti in scadenza: avviso a inizio stagione, a gennaio (da lì gli altri club possono fare pre-contratti) e verso la fine
+  if ([1, 21, 34].includes(W.week)) {
+    const exp = t.pl.map(id => W.players[id]).filter(p => p && !p.yt && !p.loan && p.con.y <= 1 && p.pre == null);
+    if (exp.length) msg(W, 'contract', W.week === 34 ? 'Ultimo avviso: contratti in scadenza' : 'Contratti in scadenza', `A fine stagione scadono i contratti di ${exp.map(p => `${pname(W, p.id)} (${money(p.con.w)} l'anno)`).join(', ')}. ${W.week >= 21 ? 'Da ora gli altri club possono convincerli a firmare un pre-contratto e portarli via a parametro zero. ' : ''}Tratta il rinnovo dalla scheda del giocatore o dalla pagina Trattative.`, null, `exp_${W.season}_${W.week}`);
+    const two = W.week === 1 ? t.pl.map(id => W.players[id]).filter(p => p && !p.yt && !p.loan && p.con.y === 2 && ovr(p) >= teamOvr(W, t)) : [];
+    if (two.length) msg(W, 'contract', 'Contratti da rinnovare per tempo', `Fra un anno e mezzo scadono i contratti di ${two.map(p => pname(W, p.id)).join(', ')}, fra i migliori della rosa. Rinnovare in anticipo evita sorprese.`, null, `exp2_${W.season}`);
   }
   for (const id of t.yth || []) {
     const p = W.players[id];
@@ -550,29 +562,17 @@ export function wageAsk(W, p, buyer) {
   ask *= levelPremium(W, buyer, p);
   return Math.round(ask * 100) / 100;
 }
-// promessa sul ruolo in squadra: un posto da titolare vale uno sconto, la panchina va pagata
+// ruolo promesso alla firma (le richieste dei giocatori sono in deals.js)
 export const ROLE_PROM = { tit: { n: 'Titolare', f: .9 }, rot: { n: 'Rotazione', f: 1 }, ris: { n: 'Riserva', f: 1.15 } };
-export const PATIENCE = 3;
-// stato della trattativa (club e giocatore), vale per la settimana in corso
-export function negState(W, p) {
-  const n = (W.negs ||= {})[p.id];
-  if (n && n.w === W.week && n.s === W.season) return n;
-  return (W.negs[p.id] = { c: 0, k: 0, w: W.week, s: W.season, fee: null });
-}
-// il giocatore decide guardando il livello della squadra e quanto gli offri (ingaggio + premio alla firma spalmato sugli anni)
-export function evaluateContract(W, p, buyer, wage, years, o = {}) {
-  const blk = joinBlock(W, buyer, p); if (blk) return { ok: false, why: blk };
-  const yf = p.age >= 30 ? (years >= 3 ? 1 : 1.08) : (years >= 4 ? 1.05 : 1);
-  const need = Math.round(wageAsk(W, p, buyer) * (ROLE_PROM[o.role]?.f || 1) * yf * 100) / 100;
-  const eff = wage + (o.bonus || 0) / Math.max(1, years);
-  if (eff >= need * .95) return { ok: true };
-  const prem = levelPremium(W, buyer, p);
-  let why = `Chiede almeno ${money(need)} l'anno${o.bonus ? ' (premio alla firma compreso)' : ''}.`;
-  if (prem > 1.04) why += ` Per giocare in una squadra del livello di ${buyer.n} vuole un ingaggio più alto del normale (+${Math.round((prem - 1) * 100)}%).`;
-  return { ok: false, ask: need, why };
-}
 export function moveTo(W, p, to, fee, wage, years) {
   const from = p.team >= 0 ? W.teams[p.team] : null;
+  // percentuale sulla rivendita al club che l'aveva ceduto
+  if (from && p.so && fee > 0 && W.teams[p.so.t] && p.so.t !== to?.id) {
+    const c = Math.round(fee * p.so.pct) / 100, o = W.teams[p.so.t];
+    spend(from, 'Percentuali di rivendita', c); earn(o, 'Percentuali di rivendita', c);
+    if (o.mgr && o.mgr.user) msg(W, 'offer', `Percentuale sulla rivendita: ${pname(W, p.id)}`, `${from.n} ha ceduto ${pname(W, p.id)} per ${money(fee)}: ti spetta il ${p.so.pct}%, cioè ${money(c)}.`);
+  }
+  if (from) { delete p.so; delete p.rc; delete p.pre; delete p.prom; }
   if (from) {
     from.pl = from.pl.filter(x => x !== p.id); from.yth = (from.yth || []).filter(x => x !== p.id);
     from.xi = from.xi.map(x => x === p.id ? null : x); from.bench = from.bench.filter(x => x !== p.id);
@@ -594,15 +594,6 @@ export function release(W, p) {
   moveTo(W, p, null, 0, 0, 0);
   return cost;
 }
-export function renew(W, p, wage, years) {
-  const t = W.teams[p.team];
-  // chi è cresciuto più della squadra chiede di più per restare
-  const ask = Math.round(askWage(p, t.rep) * (p.mor < 45 ? 1.25 : 1) * levelPremium(W, t, p) * 100) / 100;
-  if (p.mor < 25) return { ok: false, why: `${pname(W, p.id)} è scontento e non vuole rinnovare.` };
-  if (wage < ask * .95) return { ok: false, ask, why: `Chiede almeno ${money(ask)} l'anno.` };
-  p.con = { w: wage, y: years }; p.mor = clamp(p.mor + 8, 10, 100);
-  return { ok: true };
-}
 // gli svincolati firmano con chi è sotto le 15 unità (la crescita della rosa passa dal mercato)
 function freeAgentMarket(W) {
   for (const t of W.teams) {
@@ -614,23 +605,6 @@ function freeAgentMarket(W) {
       const p = pick(c);
       moveTo(W, p, t, 0, wageAsk(W, p, t), ri(1, 2));
     }
-  }
-}
-// offerte delle altre squadre per i giocatori che l'utente ha messo in vendita
-function incomingBids(W) {
-  const u = userTeam(W);
-  for (const id of u.pl) {
-    const p = W.players[id];
-    if (!p || !p.list || rnd() > .35) continue;
-    const buyers = W.teams.filter(t => t !== u && !(t.mgr && t.mgr.user) && t.bal * .5 >= p.list * .8 && t.rep >= ovr(p) - 40);
-    if (!buyers.length) continue;
-    const b = pick(buyers);
-    const fee = Math.round(Math.min(p.list * (0.85 + rnd() * .25), b.bal * .5) * 10) / 10;
-    if (fee < value(p) * .5) continue;
-    // quanto il club è disposto ad arrivare se rilanci
-    const m = Math.round(Math.max(fee, Math.min(p.list * 1.15, b.bal * .5) * (.85 + rnd() * .25)) * 10) / 10;
-    const up = Math.round(fee * 1.15 * 10) / 10;
-    msg(W, 'offer', `Offerta per ${pname(W, id)}`, `${b.n} offre ${money(fee)} per ${pname(W, id)} (prezzo richiesto ${money(p.list)}).`, [{ l: 'Accetta', a: 'acceptBid', d: { p: id, t: b.id, fee } }, { l: `Rilancia a ${money(up)}`, a: 'counterBid', d: { p: id, t: b.id, fee: up, m } }, { l: 'Rifiuta', a: 'dismiss' }]);
   }
 }
 // rilancio sull'offerta ricevuta: il club accetta se resta sotto il suo tetto, altrimenti si ritira
@@ -755,7 +729,11 @@ export function endSeason(W) {
     if (retire) { if (t && t.id === W.user?.team) sum.retired.push(p.id); retirePlayer(W, p); continue; }
     if (!t || p.yt) continue;
     p.con.y--;
+    // i club del computer rinnovano in anticipo una parte dei titolari: le scadenze non arrivano tutte insieme
+    if (!(t.mgr && t.mgr.user) && p.con.y >= 1 && p.con.y <= 3 && p.age < 31 && rnd() < .2 && t.xi.includes(p.id)) p.con = { w: Math.max(p.con.w, askWage(p, t.rep)), y: ri(3, 5) };
     if (p.con.y <= 0) {
+      const pre = p.pre != null ? W.teams[p.pre] : null;
+      if (pre && pre.pl.length < SQUAD_MAX && !joinBlock(W, pre, p)) { news(W, 'transfer', `${SPECIES[p.sp].n} lascia ${t.n} a parametro zero e passa a ${pre.n}.`, [p.id]); moveTo(W, p, null, 0, 0, 0); moveTo(W, p, pre, 0, askWage(p, pre.rep), ri(2, 4)); logTx(W, { p: p.id, sp: p.sp, from: t.id, to: pre.id, fee: 0, k: 'f', o: ovr(p) }); continue; }
       if (t.mgr && t.mgr.user) { news(W, 'transfer', `${SPECIES[p.sp].n} lascia ${t.n} a parametro zero.`, [p.id]); moveTo(W, p, null, 0, 0, 0); }
       else {
         const rank = t.pl.map(id => W.players[id]).sort((a, b) => ovr(b) - ovr(a)).indexOf(p);

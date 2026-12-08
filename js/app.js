@@ -7,6 +7,8 @@ import { startCareer, prepareSlot, runSlot, newSeason, userTeam, slotCode } from
 import * as store from './store.js';
 import { esc, crest, kit, CREST_SHAPE_NAME, CREST_PAT_NAME, CREST_SYM, KIT_NAME, money, modal, closeModal, toast, sprite, tName, boardName } from './ui.js';
 import { SCREENS, A, NAV, unreadCount } from './screens.js';
+import './dealui.js';
+import { advance, DAYS, MATCH_DAY, waitingYou } from './deals.js';
 import { liveView, startLive } from './live.js';
 import { draftView } from './draftui.js';
 
@@ -227,7 +229,7 @@ function shellView() {
   if (G.view === 'live' && G.live) return liveView(G);
   const s = slotCode(W);
   const when = W.phase === 'end' ? 'Fine stagione' : slotLabel(s);
-  const nav = NAV.filter(n => !n.need || u).map(n => n.sep ? '<div class="sep"></div>' : `<a href="#${n.v}" data-act="nav" data-v="${n.v}" class="${G.view === n.v ? 'on' : ''}">${n.l}${n.v === 'inbox' && unreadCount(W) ? `<span class="n">${unreadCount(W)}</span>` : ''}</a>`).join('');
+  const nav = NAV.filter(n => !n.need || u).map(n => n.sep ? '<div class="sep"></div>' : `<a href="#${n.v}" data-act="nav" data-v="${n.v}" class="${G.view === n.v ? 'on' : ''}">${n.l}${n.v === 'inbox' && unreadCount(W) ? `<span class="n">${unreadCount(W)}</span>` : ''}${n.v === 'trattative' && waitingYou(W) ? `<span class="n">${waitingYou(W)}</span>` : ''}</a>`).join('');
   // senza squadra (esonero, dimissioni) le schermate del club non hanno senso: si va alla carriera
   // (la scheda Club resta visibile se ne indica uno preciso)
   if (!u && NAV.some(n => n.v === G.view && n.need) && !(G.view === 'club' && G.arg != null)) G.view = 'lavoro';
@@ -237,7 +239,8 @@ function shellView() {
   return `<div class="shell">
     <header class="top">
       <div class="club">${u ? crest(u, 34) : ''}<div><b>${u ? esc(u.n) : 'Senza squadra'}</b><div class="mut" style="font-size:13px">${esc(W.user.name)}${u ? ` · ${DIV_NAME[u.div]} di ${u.reg} · ${money(u.bal)}` : ''}</div></div></div>
-      <div class="when">Stagione ${W.season}<b>${esc(when)}</b>${windowOpen(W) && W.phase !== 'end' ? '<span class="acc">Mercato aperto</span>' : ''}</div>
+      <div class="when">Stagione ${W.season}<b>${esc(when)}</b>${windowOpen(W) && W.phase !== 'end' ? `<span class="acc">Mercato aperto · ${DAYS[W.day || 0]}${(W.day || 0) >= MATCH_DAY ? ' (si gioca)' : ''}</span>` : ''}</div>
+      ${u && windowOpen(W) && W.phase !== 'end' && (W.day || 0) < MATCH_DAY ? '<button class="btn day" data-act="day" title="Fa passare un solo giorno">Un giorno ▸</button>' : ''}
       <button class="btn pri cont" data-act="cont">${W.phase === 'end' ? 'Nuova stagione' : 'Continua ▸'}</button>
     </header>
     <nav class="side">${nav}</nav>
@@ -275,10 +278,20 @@ A.cont = async () => {
     if (W.phase === 'end') { newSeason(W); G.view = 'inbox'; await autosave(); render(); return; }
     const pend = W.inbox.filter(m => m.act && !m.done && m.k === 'sponsor');
     if (pend.length && W.week === 0 && !G._warned) { G._warned = 1; G.view = 'inbox'; render(); toast('Prima scegli uno sponsor (oppure premi di nuovo Continua)'); return; }
+    // mercato aperto: si va avanti giorno per giorno e ci si ferma quando c'è una novità
+    if (userTeam(W) && windowOpen(W) && (W.day || 0) < MATCH_DAY) {
+      const n = advance(W);
+      if (n) { await autosave(); G.view = 'inbox'; G.arg = null; render(); toast(`${DAYS[W.day]}: novità di mercato`); return; }
+    }
     const P = prepareSlot(W);
     if (P.userFx) { preMatch(P); return; }
     await finishWeek(runSlot(W));
   } finally { busy = false; }
+};
+A.day = async () => {
+  if (busy) return; busy = true;
+  try { const W = G.W; const n = advance(W, true); await autosave(); if (n) { G.view = 'inbox'; G.arg = null; } render(); toast(n ? `${DAYS[W.day]}: novità di mercato` : `${DAYS[W.day]}: nessuna novità`); }
+  finally { busy = false; }
 };
 function preMatch(P) {
   const W = G.W, f = P.userFx, me = W.user.team, H = team(W, f.h), Aw = team(W, f.a);

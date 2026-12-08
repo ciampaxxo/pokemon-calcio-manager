@@ -201,3 +201,18 @@ th[data-sort]{cursor:pointer}th[data-sort]:hover{color:var(--ink)}
 /* le tabelle lunghe scorrono dentro la scheda invece di allargare la pagina */
 .card{min-width:0;overflow-x:auto}.grid>*{min-width:0}
 tr.z4 td:first-child{box-shadow:inset 3px 0 var(--acc)}
+
+/* trattative */
+.dlog{display:grid;gap:6px;max-height:260px;overflow-y:auto;padding:10px;background:var(--p2);border-radius:8px;margin:10px 0}
+.dl{display:grid;grid-template-columns:70px auto 1fr;gap:8px;align-items:baseline;font-size:14px}
+.dl small{color:var(--mut,#999)}
+.dl.you b{color:var(--acc)}
+.dl.them b,.dl.pl b{color:var(--good,#6c6)}
+.dl.sys span{font-style:italic;color:var(--mut,#999)}
+.dl.sys{grid-template-columns:70px 1fr}
+ul.dem{margin:0;padding-left:18px;display:grid;gap:4px}
+ul.dem li.good{color:var(--good,#6c6)} ul.dem li.bad{color:var(--bad,#e66)}
+.dots{letter-spacing:2px;color:var(--acc)}
+.top .day{white-space:nowrap}
+@media (max-width:700px){.dl{grid-template-columns:1fr}.dl.sys{grid-template-columns:1fr}.top .day{font-size:13px;padding:6px 8px}}
+@media (max-width:700px){.dsp{display:none}}
