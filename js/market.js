@@ -29,7 +29,7 @@ export function canLose(W, t, p) {
 export const wageBill = (W, t) => t.pl.concat(t.yth || []).reduce((s, id) => s + (W.players[id] ? W.players[id].con.w : 0), 0);
 // entrate annue stimate: diritti TV, sponsor, botteghino (circa 10 partite in casa), merchandising
 export function incomeYear(W, t) {
-  return TV[t.div] + (t.sponsor || 0) + t.stad * .7 * TICKET[t.div] * ticketMult(t) * 10 / 1e6 + merchYear(W, t);
+  return TV[t.div] + (t.grant || 0) + (t.sponsor || 0) + t.stad * .7 * TICKET[t.div] * ticketMult(t) * 10 / 1e6 + merchYear(W, t);
 }
 
 // ---------- registro, voci e notizie ----------

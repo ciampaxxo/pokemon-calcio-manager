@@ -14,6 +14,12 @@ export const SPONSOR = [12, 5, 2, 1, .6, .4];
 export const PRIZE_POS = [[25, 18, 14, 11, 9, 7, 5, 4, 3, 2], [8, 6, 4, 3, 2.5, 2, 1.5, 1, .8, .6], [3, 2.2, 1.6, 1.2, 1, .8, .6, .5, .4, .3], [1.5, 1.1, .8, .6, .5, .4, .3, .25, .2, .15], [.8, .6, .4, .3, .25, .2, .15, .1, .1, .1], [.5, .4, .3, .2, .15, .1, .1, .1, .1, .1]];
 export const EURO_PRIZE = { [CL]: { join: 10, win: 1.5, ko: [7, 10, 20] }, [EL]: { join: 4, win: .6, ko: [3, 4, 8] } };
 export const CUP_PRIZE = [.15, .3, .6, 1.2, 2.5, 5];
+export const CUP_RUNNER = 2;                          // finalista sconfitto della coppa nazionale
+export const EURO_RUNNER = { [CL]: 9, [EL]: 3 };      // finalista sconfitto delle coppe internazionali
+// contributo della società a inizio stagione, per divisione: va dal 70% (ultimo posto) al 130% (primo posto)
+export const BOARD = [12, 5, 2, .8, .5, .3];
+export const PROMO_BONUS = [10, 4, 1.5, .6, .3, .2];  // premio a chi sale nella divisione indicata
+export function boardGrant(div, pos, n = 10) { return Math.round(BOARD[div] * (1.3 - .6 * (pos - 1) / Math.max(1, n - 1)) * 10) / 10; }
 export const FOCUS = {
   equilibrato: { n: 'Equilibrato', at: ATTR, m: .6 },
   fisico: { n: 'Fisico', at: ['VEL', 'FIS', 'RES'], m: 1 },
@@ -80,6 +86,8 @@ export function newSeason(W, first) {
   W.calendar = buildCalendar(); W.week = 0; W.phase = 'pre'; W.nat = W.nat || [];
   for (const t of W.teams) {
     t.season = { inc: {}, exp: {} };
+    // la società versa il contributo: dipende dalla divisione in cui si gioca e dal piazzamento dell'anno prima
+    { const L = first ? null : t.last, pos = first || !L ? divRank(W, t) : L.div > t.div ? 1 : L.div < t.div ? L.n : L.pos; t.grant = boardGrant(t.div, pos, L?.n || 10); earn(t, 'Contributo società', t.grant); }
     t.sponsor = Math.round(SPONSOR[t.div] * (.7 + t.rep / 120) * 10) / 10;
     autoPick(W, t, t.mgr && t.mgr.user);
   }
@@ -88,6 +96,7 @@ export function newSeason(W, first) {
   for (const t of W.teams) assignNumbers(W, t);
   const u = userTeam(W);
   W.fr = []; W.pend = [];
+  if (u && u.grant) msg(W, 'board', `Contributo della società: ${money(u.grant)}`, `La società ha versato ${money(u.grant)} per la nuova stagione in ${DIV_NAME[u.div]}${u.last ? `, dopo il ${u.last.pos}° posto dell'anno scorso` : ''}. Il contributo cresce con la divisione e con il piazzamento.`);
   if (u) { fillSquad(W, u, SQUAD_START); setObjective(W); offerSponsors(W); setBudgets(W); }
   W.user && (W.user.staffMarket = Object.keys(STAFF_ROLES).flatMap(r => [makeStaff(r, ri(1, 5)), makeStaff(r, ri(1, 4))]));
   news(W, 'season', `Inizia la stagione ${W.season}: in palio ${REGIONS.length * DIVS} campionati, ${REGIONS.length} coppe nazionali aperte a tutti i club, la Lega dei Campioni, la Coppa delle Regioni e la Coppa dei Tipi.`);
@@ -362,10 +371,19 @@ function prizes(W, slot, results) {
     }
   }
   const k = slot[0], n = +slot.slice(1);
-  if (k === 'C') for (const c of Object.values(W.comps)) if (c && c.t === 'K') { const R = c.rounds[n - 1]; if (R) for (const t of R.ties) if (t.w != null) earn(W.teams[t.w], 'Coppe', CUP_PRIZE[n - 1]); }
+  if (k === 'C') for (const c of Object.values(W.comps)) if (c && c.t === 'K') {
+    const R = c.rounds[n - 1]; if (!R) continue;
+    for (const t of R.ties) if (t.w != null) {
+      earn(W.teams[t.w], 'Coppe', CUP_PRIZE[n - 1]);
+      if (n === c.names.length) earn(W.teams[t.w === t.a ? t.b : t.a], 'Coppe', CUP_RUNNER);
+    }
+  }
   if (k === 'E' && [8, 10, 11].includes(n)) for (const id of [CL, EL]) {
     const c = W.comps[id]; const ri2 = [8, 10, 11].indexOf(n); const R = c.ko[ri2]; if (!R) continue;
-    for (const t of R.ties) if (t.w != null) earn(W.teams[t.w], 'Coppe', EURO_PRIZE[id].ko[ri2]);
+    for (const t of R.ties) if (t.w != null) {
+      earn(W.teams[t.w], 'Coppe', EURO_PRIZE[id].ko[ri2]);
+      if (ri2 === 2) earn(W.teams[t.w === t.a ? t.b : t.a], 'Coppe', EURO_RUNNER[id]);
+    }
   }
 }
 
@@ -608,7 +626,7 @@ export function endSeason(W) {
   // premi in denaro per la classifica
   for (const reg of REGIONS) for (let d = 0; d < DIVS; d++) {
     const c = W.comps[leagueId(reg, d)];
-    sortTable(c.tab, c.teams).forEach((id, i) => earn(W.teams[id], 'Premi', PRIZE_POS[d][i] || 0));
+    sortTable(c.tab, c.teams).forEach((id, i) => { const t = W.teams[id]; earn(t, 'Premi campionato', PRIZE_POS[d][i] || 0); t.last = { s: W.season, div: d, pos: i + 1, n: c.teams.length }; });
   }
   // valutazione dell'utente
   const u = userTeam(W);
@@ -641,9 +659,20 @@ export function endSeason(W) {
       const down = orders[d].slice(-2), up = orders[d + 1].slice(0, 2);
       divs[d] = divs[d].filter(id => !down.includes(id)).concat(up);
       divs[d + 1] = divs[d + 1].filter(id => !up.includes(id)).concat(down);
-      for (const id of up) { W.teams[id].div = d; W.teams[id].rep = clamp(W.teams[id].rep + 6, 5, 99); sum.promo.push(id); }
-      for (const id of down) { W.teams[id].div = d + 1; W.teams[id].rep = clamp(W.teams[id].rep - 6, 5, 99); sum.rele.push(id); }
+      for (const id of up) { earn(W.teams[id], 'Bonus promozione', PROMO_BONUS[d]); W.teams[id].div = d; W.teams[id].rep = clamp(W.teams[id].rep + 6, 5, 99); sum.promo.push(id); }
+      for (const id of down) { earn(W.teams[id], 'Paracadute', Math.round((TV[d] - TV[d + 1]) * .5 * 10) / 10); W.teams[id].div = d + 1; W.teams[id].rep = clamp(W.teams[id].rep - 6, 5, 99); sum.rele.push(id); }
     }
+  }
+  // resoconto dei premi per l'utente
+  if (u && W.user.team === u.id) {
+    const I = u.season.inc, L = u.last, v = k => I[k] || 0;
+    const lines = [`Piazzamento in campionato (${L.pos}°): ${money(v('Premi campionato'))}`];
+    if (v('Coppe')) lines.push(`Coppe nel corso della stagione: ${money(v('Coppe'))}`);
+    if (v('Bonus promozione')) lines.push(`Bonus per la promozione: ${money(v('Bonus promozione'))}`);
+    if (v('Paracadute')) lines.push(`Paracadute per la retrocessione: ${money(v('Paracadute'))}`);
+    const next = boardGrant(u.div, L.div > u.div ? 1 : L.div < u.div ? L.n : L.pos, L.n);
+    lines.push(`A inizio stagione la società verserà un contributo di ${money(next)} (${DIV_NAME[u.div]})`);
+    msg(W, 'board', 'Premi di fine stagione', lines.join('\n'));
   }
   // i prestiti finiscono: tutti tornano al club proprietario
   returnLoans(W);

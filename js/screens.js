@@ -3,7 +3,7 @@ import { SPECIES, REGIONS, ROLES, ROLE_NAME, ATTR, ATTR_NAME, FORMATIONS, TYPES,
 import { DIV_NAME, DIVS, SQUAD_MAX, SQUAD_MIN, isUnique, joinBlock, ovr, ovrAt, natRole, value, attrs, teamOvr, autoPick, slotsOf, available, trSum } from './world.js';
 import { STYLES, DIALS, traitsOf, TRAITS } from './engine.js';
 import { team, leagueId, cupId, CL, EL, TC, sortTable, fixturesFor, slotLabel, windowOpen, compWinner } from './comps.js';
-import { userTeam, slotCode, FOCUS, INTENSITY, STAFF_ROLES, makeStaff, evaluateBid, evaluateContract, wageAsk, moveTo, release, renew, acceptBid, takeJob, applyJob, msg, news, sellerMin, fixXI, assignNumbers, TV, sack, courseCost, courseWeeks } from './season.js';
+import { userTeam, slotCode, FOCUS, INTENSITY, STAFF_ROLES, makeStaff, evaluateBid, evaluateContract, wageAsk, moveTo, release, renew, acceptBid, takeJob, applyJob, msg, news, sellerMin, fixXI, assignNumbers, TV, sack, PRIZE_POS, CUP_PRIZE, CUP_RUNNER, EURO_PRIZE, EURO_RUNNER, BOARD, PROMO_BONUS, boardGrant, courseCost, courseWeeks } from './season.js';
 import { esc, kit, sprite, types, typeTag, ovrBox, ovrShown, potShown, money, stars, crest, tLink, tName, know, roleTag, status, bar, fitCol, modal, closeModal, toast, pName, spName } from './ui.js';
 import { pack } from './store.js';
 import { evaluateLoan, loanMove, acceptLoan, budgetCheck, shiftBudget, wageBill, incomeYear, canLose, logTx, transfer } from './market.js';
@@ -465,9 +465,25 @@ SCREENS.finanze = g => {
       <p class="mut" style="margin:6px 0">La dirigenza fissa i due budget a inizio stagione. Il 75% di ogni cessione torna sul budget del mercato. Puoi spostare fondi: 1 M di mercato vale 300 mila ₽ l’anno di stipendi.</p>
       <div class="row"><button class="btn sm" data-act="shiftB" data-d="1">Mercato → stipendi</button><button class="btn sm" data-act="shiftB" data-d="-1">Stipendi → mercato</button></div></div>
     <div class="card"><h3>Prestito bancario</h3>${u.debt ? `<p style="margin:0">Da restituire <b>${money(u.debt.left)}</b>, rata settimanale ${money(u.debt.rate)}.</p><div class="row" style="margin-top:8px"><button class="btn sm" data-act="repay" ${u.bal < u.debt.left ? 'disabled' : ''}>Estingui ora</button></div>` : `<p class="mut" style="margin:0 0 8px">La banca presta fino a ${money(loanMax(u))}, da restituire in una stagione con l’8% di interessi. Il prestito va in cassa, non nel budget del mercato: serve a uscire dal rosso o a pagare i lavori.</p><div class="row">${[1, 3, 5, 10, 20, 40].filter(v => v <= loanMax(u)).map(v => `<button class="btn sm" data-act="borrow" data-v="${v}">${money(v)}</button>`).join('')}</div>`}</div>
+    ${prizeCard(Wd, u)}
     <div class="card"><h3>Strutture</h3><p style="margin:0">Manutenzione ${money(upkeepYear(u))} l’anno · merchandising circa ${money(merchYear(Wd, u))} l’anno${u.proj ? `<br>Cantiere aperto: <b>${FAC[u.proj.k].n}</b>, ancora ${u.proj.left} settimane` : ''}</p><div class="row" style="margin-top:8px"><button class="btn sm" data-act="nav" data-v="societa">Vai alle strutture</button></div></div></div>`;
 };
 
+// premi in palio e contributo della società
+function prizeCard(Wd, u) {
+  const d = u.div, c = Wd.comps[leagueId(u.reg, d)], pos = c ? sortTable(c.tab, c.teams).indexOf(u.id) + 1 : 0;
+  const P = PRIZE_POS[d], cells = P.map((v, i) => `<td class="num ${i + 1 === pos ? 'good' : ''}" title="${i + 1}° posto"><small class="mut">${i + 1}°</small><br>${money(v)}</td>`).join('');
+  const parach = d < DIVS - 1 ? Math.round((TV[d] - TV[d + 1]) * .5 * 10) / 10 : 0;
+  const euro = id => `${money(EURO_PRIZE[id].join)} per l’accesso, ${money(EURO_PRIZE[id].win)} a vittoria nei gironi, poi ${EURO_PRIZE[id].ko.map(money).join(' / ')} per quarti, semifinale e finale vinti (${money(EURO_RUNNER[id])} al finalista)`;
+  return `<div class="card" style="grid-column:1/-1"><h3>Premi e contributi</h3>
+    <p style="margin:0">Contributo della società quest’anno: <b>${money(u.grant || 0)}</b>. In ${DIV_NAME[d]} va da ${money(boardGrant(d, 10))} a ${money(boardGrant(d, 1))} secondo il piazzamento dell’anno prima${pos ? ` · con il ${pos}° posto attuale sarebbe ${money(boardGrant(d, pos))}` : ''}.</p>
+    <p class="mut" style="margin:4px 0 8px"><small>Contributo massimo per divisione: ${BOARD.slice(0, DIVS).map((v, i) => `${DIV_NAME[i]} ${money(boardGrant(i, 1))}`).join(' · ')}</small></p>
+    <b>Premi per il piazzamento in ${DIV_NAME[d]}</b> <small class="mut">(pagati a fine campionato)</small>
+    <div style="overflow-x:auto"><table><tbody><tr>${cells}</tr></tbody></table></div>
+    <p style="margin:8px 0 0"><small>${d > 0 ? `Promozione: bonus di ${money(PROMO_BONUS[d - 1])}. ` : ''}${parach ? `Retrocessione: paracadute di ${money(parach)}. ` : ''}</small></p>
+    <p style="margin:6px 0 0"><small><b>Coppa di ${esc(u.reg)}</b>: ${CUP_PRIZE.map((v, i) => `${esc(['preliminare', 'sedicesimi', 'ottavi', 'quarti', 'semifinale', 'finale'][i])} ${money(v)}`).join(' · ')} per ogni turno superato (${money(CUP_RUNNER)} al finalista)<br>
+    <b>${esc(Wd.comps[CL]?.n || 'Lega dei Campioni')}</b>: ${euro(CL)}<br><b>${esc(Wd.comps[EL]?.n || 'Coppa delle Regioni')}</b>: ${euro(EL)}</small></p></div>`;
+}
 const loanMax = u => Math.max(1, Math.round(TV[u.div] * .6 + u.rep / 10));
 A.shiftB = el => { const Wd = W(); if (Wd.user.tb == null) return; if (!shiftBudget(Wd, +el.dataset.d)) return toast(+el.dataset.d > 0 ? 'Il budget del mercato è sotto 1 M' : 'Gli stipendi attuali superano già quel limite'); rerender(); };
 A.borrow = el => {
