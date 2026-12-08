@@ -31,6 +31,7 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
 - **Budget della dirigenza**: a inizio stagione la dirigenza fissa un budget per il mercato e uno per gli stipendi; il 75% delle cessioni torna sul mercato e i fondi si possono spostare fra i due (1 M di mercato vale 300 mila ₽ l'anno di stipendi).
 - **Staff**: oltre ad assumere, si possono mandare i collaboratori a un corso di aggiornamento che li porta a una stella in più (con lo stipendio che sale).
 - **Premi e contributi**: a inizio stagione la società versa un contributo che cresce con la divisione e con il piazzamento dell'anno prima; a fine campionato si incassano i premi per la posizione, un bonus per la promozione o un paracadute per la retrocessione; le coppe pagano ogni turno superato, l'accesso e le vittorie nei gironi europei e anche il finalista sconfitto. Tutte le cifre sono nella pagina Finanze.
+- **Conti in rosso**: un saldo negativo costa interessi ogni settimana e fa perdere fiducia alla dirigenza; un buco più grande di un anno di entrate costa la panchina.
 - **Prestito bancario**: per uscire dal rosso o finanziare i lavori, da restituire in una stagione con l'8% di interessi.
 - **Amichevoli di precampionato** organizzate dall'allenatore, e una segnalazione quando nelle giovanili arriva un possibile fenomeno.
 - **Strutture.** Ogni club ha sei strutture, dal livello 1 al 5:

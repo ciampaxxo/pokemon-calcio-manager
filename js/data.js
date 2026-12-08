@@ -134,7 +134,8 @@ function baseAttrs(p) {
   for (const k of ATTR) a[k] = Math.round(Math.max(8, Math.min(97, 50 + (14 + raw[k] * 7.2 - 50) * 1.55)));
   return a;
 }
-export function roleScore(a, r) { let s = 0; for (const [k, w] of Object.entries(ROLE_W[r])) s += a[k] * w; return s; }
+const RW = {};
+export function roleScore(a, r) { const E = RW[r] || (RW[r] = Object.entries(ROLE_W[r])); let s = 0; for (let i = 0; i < E.length; i++) s += a[E[i][0]] * E[i][1]; return s; }
 // normalizzazione per ruolo (vedi initSpecies)
 export const ROLE_NORM = {};
 export function roleOvr(a, r) { const n = ROLE_NORM[r]; return 35 + (roleScore(a, r) - n.lo) / n.s * 45; }

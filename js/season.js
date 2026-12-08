@@ -4,7 +4,7 @@ import { bestFormation, recount, legendaries, rebornAsYouth, isUnique, joinBlock
 import { Match, shootout, pname } from './engine.js';
 import { buildCalendar, setupComps, computeQual, fixturesFor, record, needsShootout, afterSlot, setupTypeCup, team, leagueId, cupId, CL, EL, TC, COMP_NAME, sortTable, compWinner, compRunnerUp, windowOpen, slotLabel } from './comps.js';
 import { rnd, ri, pick, chance, clamp, shuffle, gauss } from './rng.js';
-import { aiMarket, returnLoans, setBudgets, logTx, aiTarget, SQUAD_START, wageBill, acceptLoan } from './market.js';
+import { aiMarket, returnLoans, setBudgets, logTx, aiTarget, SQUAD_START, wageBill, acceptLoan, incomeYear } from './market.js';
 import { FAC, facWeek, ticketMult, seats, injMult, recMult, trInjMult, labMult } from './facilities.js';
 
 // ---------- economia ----------
@@ -97,7 +97,7 @@ export function newSeason(W, first) {
   const u = userTeam(W);
   W.fr = []; W.pend = [];
   if (u && u.grant) msg(W, 'board', `Contributo della società: ${money(u.grant)}`, `La società ha versato ${money(u.grant)} per la nuova stagione in ${DIV_NAME[u.div]}${u.last ? `, dopo il ${u.last.pos}° posto dell'anno scorso` : ''}. Il contributo cresce con la divisione e con il piazzamento.`);
-  if (u) { fillSquad(W, u, SQUAD_START); setObjective(W); offerSponsors(W); setBudgets(W); }
+  if (u) { fillSquad(W, u, SQUAD_START); fixXI(W, u); setObjective(W); offerSponsors(W); setBudgets(W); }
   W.user && (W.user.staffMarket = Object.keys(STAFF_ROLES).flatMap(r => [makeStaff(r, ri(1, 5)), makeStaff(r, ri(1, 4))]));
   news(W, 'season', `Inizia la stagione ${W.season}: in palio ${REGIONS.length * DIVS} campionati, ${REGIONS.length} coppe nazionali aperte a tutti i club, la Lega dei Campioni, la Coppa delle Regioni e la Coppa dei Tipi.`);
 }
@@ -142,8 +142,10 @@ export function prepareSlot(W) {
   if (!slot) return null;
   if (slot[0] === 'P' && (W.fr || []).length && !W.comps.F) W.comps.F = { id: 'F', t: 'F', n: 'Amichevole', teams: [] };
   if (slot === 'T1' && !W.comps[TC]) setupTypeCup(W);
-  for (const t of W.teams) if (!(t.mgr && t.mgr.user)) { aiTactics(W, t); autoPick(W, t); }
   const fx = fixturesFor(W, slot);
+  // formazione e tattica solo per chi gioca questa settimana
+  const busy = new Set(fx.flatMap(f => [f.h, f.a]));
+  for (const t of W.teams) if (busy.has(t.id) && !(t.mgr && t.mgr.user)) { aiTactics(W, t); autoPick(W, t); }
   for (const f of fx) f.weather = weatherFor(W, f.h);
   const u = W.user && W.user.team;
   if (u != null) fixXI(W, W.teams[u]);
@@ -294,7 +296,7 @@ function finishSlot(W, P, results) {
     const isU = t === u;
     const tr = isU ? W.user.train : { focus: 'equilibrato', int: 1 };
     const F = FOCUS[tr.focus] || FOCUS.equilibrato, I = INTENSITY[tr.int];
-    const coach = isU ? .8 + (W.user.staff.vice.st / 5) * .35 + (t.fac.tr / 5) * .25 : .85 + (t.fac.tr / 5) * .45;
+    const coach = isU ? .8 + (W.user.staff.vice.st / 5) * .35 + (t.fac.tr / 5) * .25 : .62 + (t.fac.tr / 5) * .7;
     const spec = isU && (W.user.staff.vice.spec === tr.focus || W.user.staff.prep.spec === tr.focus) ? 1.25 : 1;
     const physio = (isU ? 1 + W.user.staff.fisio.st / 5 * .4 : 1 + t.fac.tr / 5 * .15) * recMult(t);
     const busy = played.has(t.id);
@@ -303,7 +305,7 @@ function finishSlot(W, P, results) {
       if (p.inj > 0) { p.inj--; p.fit = Math.min(100, p.fit + 5 * physio); if (p.inj === 0 && isU) msg(W, 'inj', `${pname(W, id)} è di nuovo disponibile`, `${pname(W, id)} ha recuperato dall'infortunio.`); continue; }
       const rest = p.fit < 40 || tr.focus === 'recupero';
       const cost = rest ? 0 : I.cost * (busy ? .5 : 1);
-      p.fit = clamp(p.fit + (rest ? 28 : 21) * physio * (.5 + attrs(p).RES / 200) - cost, 5, 100);
+      p.fit = Math.round(clamp(p.fit + (rest ? 28 : 21) * physio * (.5 + attrs(p).RES / 200) - cost, 5, 100) * 10) / 10;
       if (!rest && F.m > 0) {
         const cap = p.pot * 3 + 4;
         if (trSum(p) < cap) {
@@ -393,6 +395,13 @@ function boardCheck(W) {
   const t = userTeam(W), L = W.comps[leagueId(t.reg, t.div)];
   const pos = L ? sortTable(L.tab, L.teams).indexOf(t.id) + 1 : 1;
   const first = W.season === (u.since ?? 1);
+  // i conti in rosso pesano sulla fiducia; un buco pari a più di un anno di entrate costa la panchina
+  if (t.bal < 0) {
+    const inc = Math.max(1, incomeYear(W, t)), r = -t.bal / inc;
+    u.conf = clamp(u.conf - Math.min(2.5, r * 4), 0, 100);
+    if (r > .25) msg(W, 'board', 'I conti preoccupano la dirigenza', `Il club è in rosso di ${money(-t.bal)}, ${Math.round(r * 100)}% delle entrate di un anno. Vendi qualcuno, taglia gli stipendi o chiedi un prestito alla banca: con un buco di oltre un anno di entrate la dirigenza ti esonera.`, null, `debt_${W.season}_${Math.floor(W.week / 10)}`);
+    if (r > 1) return sack(W, `Il club è in rosso di ${money(-t.bal)}: più di un anno di entrate.`);
+  }
   // l'esonero a stagione in corso arriva solo con fiducia a terra e classifica lontana dall'obiettivo
   if (u.conf < 12 && W.week > (first ? 22 : 12) && s && s[0] === 'L' && pos >= (u.obj?.pos ?? 5) + 3 && !founderSafe(W)) sack(W, 'La dirigenza ha perso la fiducia nel tuo lavoro.');
   else if (u.conf < 25) msg(W, 'board', 'La dirigenza è preoccupata', 'I risultati non sono all’altezza delle aspettative. Serve una svolta nelle prossime partite.', null, `warn_${W.season}_${Math.floor(W.week / 8)}`);
@@ -628,6 +637,13 @@ export function endSeason(W) {
     const c = W.comps[leagueId(reg, d)];
     sortTable(c.tab, c.teams).forEach((id, i) => { const t = W.teams[id]; earn(t, 'Premi campionato', PRIZE_POS[d][i] || 0); t.last = { s: W.season, div: d, pos: i + 1, n: c.teams.length }; });
   }
+  // i soci dei club del computer non lasciano ferme in cassa troppe riserve: oltre un anno e mezzo di entrate
+  // ne ritirano una parte (dividendi), così il denaro non si accumula all'infinito
+  for (const t of W.teams) {
+    if (t.nat || (t.mgr && t.mgr.user)) continue;
+    const over = t.bal - incomeYear(W, t) * 1.5;
+    if (over > 0) spend(t, 'Dividendi ai soci', Math.round(over * .35 * 10) / 10);
+  }
   // valutazione dell'utente
   const u = userTeam(W);
   if (u) {
@@ -733,14 +749,14 @@ export function endSeason(W) {
   const FA_MIN = W.teams.length * 2, FA_MAX = W.teams.length * 3.5;
   W.fa = W.fa.filter(id => { const p = W.players[id]; if (!p || p.age > 35) { if (p) retirePlayer(W, p); return false; } return true; });
   if (W.fa.length > FA_MAX) { const keep = W.fa.map(id => W.players[id]).sort((a, b) => ovr(b) - ovr(a)); for (const p of keep.slice(FA_MAX)) retirePlayer(W, p); }
-  while (W.fa.length < FA_MIN) { const role = pick(ROLES), age = ri(18, 33); const p = makePlayer(W, pickSpecies(role, 45 + rnd() * 22, age, pick(REGIONS), C), age, { rep: 20 }); W.fa.push(p.id); }
+  while (W.fa.length < FA_MIN) { const role = pick(ROLES), age = ri(18, 33); const p = makePlayer(W, pickSpecies(role, 38 + rnd() * 22, age, pick(REGIONS), C), age, { rep: 20 }); W.fa.push(p.id); }
   // a chi resta con la rosa corta
   for (const t of W.teams) if (!(t.mgr && t.mgr.user)) while (t.pl.length < SQUAD_START && W.fa.length) {
     const c = W.fa.map(id => W.players[id]).filter(p => p && !joinBlock(W, t, p)).sort((a, b) => ovr(b) - ovr(a)).slice(0, 20);
     if (!c.length) break;
     const p = pick(c); moveTo(W, p, t, 0, wageAsk(W, p, t), ri(1, 3));
   }
-  while (W.fa.length < FA_MIN) { const role = pick(ROLES), age = ri(18, 33); const p = makePlayer(W, pickSpecies(role, 45 + rnd() * 22, age, pick(REGIONS), C), age, { rep: 20 }); W.fa.push(p.id); }
+  while (W.fa.length < FA_MIN) { const role = pick(ROLES), age = ri(18, 33); const p = makePlayer(W, pickSpecies(role, 38 + rnd() * 22, age, pick(REGIONS), C), age, { rep: 20 }); W.fa.push(p.id); }
   if (u && userTeam(W)) msg(W, 'board', `Fine della stagione ${W.season}`, `${u.n} chiude ${sum.user.pos}° in ${DIV_NAME[sum.user.obj ? u.div : 0]}. Obiettivo (${W.user.obj.txt}) ${sum.user.ok ? 'raggiunto' : 'mancato'}.`);
   // i Pokémon unici ritirati quest'anno rinascono nelle giovanili: la specie non sparisce dal mondo
   const C2 = recount(W);

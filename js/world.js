@@ -34,10 +34,24 @@ export function ageMult(age) {
   if (age <= 29) return 1;
   return Math.max(.75, 1 - .02 * (age - 29));
 }
-export function attrs(p) {
+// cache delle caratteristiche e delle valutazioni: si ricalcola solo se cambia qualcosa che le determina
+// (specie, età, talento, valori innati o allenati). Non finisce nei salvataggi.
+const CACHE = new WeakMap();
+function sig(p) {
+  let h = (p.sp * 131 + p.age * 7919 + Math.round(p.tal * 1e4) * 3) | 0;
+  for (let i = 0; i < p.tr.length; i++) h = (Math.imul(h, 31) + p.tr[i] * 97 + p.iv[i]) | 0;
+  return h;
+}
+function cached(p) {
+  const s = sig(p); let e = CACHE.get(p);
+  if (!e || e.s !== s || e.sp !== p.sp) { e = { s, sp: p.sp, a: null, o: {} }; CACHE.set(p, e); }
+  return e;
+}
+export function attrs(p) { const e = cached(p); return e.a || (e.a = Object.freeze(calcAttrs(p))); }
+function calcAttrs(p) {
   const s = SPECIES[p.sp].a, m = ageMult(p.age) * p.tal, o = {};
-  for (const k of ATTR) {
-    const i = ATTR.indexOf(k);
+  for (let i = 0; i < ATTR.length; i++) {
+    const k = ATTR[i];
     let v = s[k] * m + p.iv[i] + p.tr[i];
     if (k === 'VEL' && p.age > 30) v -= (p.age - 30) * 1.5;
     o[k] = Math.round(clamp(v, 5, 99));
@@ -48,8 +62,10 @@ export function attrs(p) {
 // così i fuoriclasse restano rari (90 e oltre) e i più deboli non scendono a una cifra
 const soft = x => x > 80 ? 80 + (x - 80) * .5 : x < 30 ? 30 - (30 - x) * .5 : x;
 export function ovrAt(p, role) {
+  const e = cached(p), c = e.o[role];
+  if (c !== undefined) return c;
   const sp = SPECIES[p.sp];
-  return Math.round(clamp(soft(roleOvr(attrs(p), role) * roleFit(sp.role, sp.role2, role)), 1, 99));
+  return e.o[role] = Math.round(clamp(soft(roleOvr(attrs(p), role) * roleFit(sp.role, sp.role2, role)), 1, 99));
 }
 export const natRole = p => SPECIES[p.sp].role;
 export const ovr = p => ovrAt(p, natRole(p));
@@ -65,7 +81,7 @@ export function askWage(p, rep = 50) {
 
 export function makePlayer(W, sp, age, opts = {}) {
   const p = {
-    id: W.nextId++, sp, age, tal: clamp(1 + gauss() * .035, .9, 1.1),
+    id: W.nextId++, sp, age, tal: Math.round(clamp(1 + gauss() * .035, .9, 1.1) * 1000) / 1000,
     iv: ATTR.map(() => ri(-3, 3)), tr: ATTR.map(() => 0), pot: Math.round(clamp(3 + gauss() * 3 + (age < 21 ? 2 : 0), 0, 12)),
     fit: 100, mor: 65, inj: 0, ban: 0, ycAcc: 0, team: -1, yt: 0, sh: 0,
     con: { w: 0, y: ri(1, 4) },
@@ -173,7 +189,8 @@ export function makeYouth(W, team, n, qual = 0) {
   for (let i = 0; i < n; i++) {
     const role = pick(['POR', 'DC', 'DC', 'TER', 'MED', 'CC', 'CC', 'TRQ', 'ALA', 'ATT', 'ATT']);
     const age = ri(15, 17);
-    const sp = pickSpecies(role, 33 + team.fac.yo * 2.5 + qual * 2 + gauss() * 5, age, team.reg, C);
+    // la qualità dei giovani segue il livello della divisione, più la Pensione e il responsabile delle giovanili
+    const sp = pickSpecies(role, DIV_Q[Math.min(team.div ?? DIVS - 1, DIV_Q.length - 1)] - 26 + team.fac.yo * 2 + qual * 2 + gauss() * 5, age, team.reg, C);
     const p = makePlayer(W, sp, age, { reg: team.reg, rep: 10 });
     p.pot = Math.round(clamp(5 + gauss() * 3 + team.fac.yo + qual, 1, 14));
     p.team = team.id; p.yt = 1; p.con = { w: .02, y: 3 };
@@ -274,7 +291,7 @@ export function makeWorld(seedVal) {
     }
   }
   fillSquads(W);
-  for (const t of W.teams) { delete t._q; t.yth = makeYouth(W, t, ri(2, 4)); }
+  for (const t of W.teams) { delete t._q; t.yth = (t.yth || []).concat(makeYouth(W, t, Math.max(0, ri(2, 4) - (t.yth || []).length))); }
   placeLegends(W);
   // svincolati
   for (let i = 0; i < REGIONS.length * DIVS * TEAMS_PER_DIV * 3; i++) {

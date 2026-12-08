@@ -120,7 +120,9 @@ export function modal(html, cls = '') {
   const m = document.createElement('div');
   m.className = 'modal ' + cls; m.id = 'modal';
   m.innerHTML = `<div class="in" role="dialog" aria-modal="true"><button class="btn sm ghost x" data-act="close" aria-label="Chiudi">✕</button>${html}</div>`;
-  m.addEventListener('click', e => { if (e.target === m) closeModal(); });
+  // un tocco sullo sfondo chiude, ma non subito dopo l'apertura (il secondo tocco di un doppio clic)
+  const at = Date.now();
+  m.addEventListener('click', e => { if (e.target === m && Date.now() - at > 400) closeModal(); });
   document.body.appendChild(m);
   return m;
 }

@@ -228,6 +228,9 @@ function shellView() {
   const s = slotCode(W);
   const when = W.phase === 'end' ? 'Fine stagione' : slotLabel(s);
   const nav = NAV.filter(n => !n.need || u).map(n => n.sep ? '<div class="sep"></div>' : `<a href="#${n.v}" data-act="nav" data-v="${n.v}" class="${G.view === n.v ? 'on' : ''}">${n.l}${n.v === 'inbox' && unreadCount(W) ? `<span class="n">${unreadCount(W)}</span>` : ''}</a>`).join('');
+  // senza squadra (esonero, dimissioni) le schermate del club non hanno senso: si va alla carriera
+  // (la scheda Club resta visibile se ne indica uno preciso)
+  if (!u && NAV.some(n => n.v === G.view && n.need) && !(G.view === 'club' && G.arg != null)) G.view = 'lavoro';
   const fn = SCREENS[G.view] || SCREENS.home;
   let body;
   try { body = fn(G); } catch (e) { console.error(e); body = `<div class="card"><h3>Qualcosa è andato storto</h3><p class="mut">${esc(e.message)}</p></div>`; }
@@ -274,7 +277,7 @@ A.cont = async () => {
     if (pend.length && W.week === 0 && !G._warned) { G._warned = 1; G.view = 'inbox'; render(); toast('Prima scegli uno sponsor (oppure premi di nuovo Continua)'); return; }
     const P = prepareSlot(W);
     if (P.userFx) { preMatch(P); return; }
-    finishWeek(runSlot(W));
+    await finishWeek(runSlot(W));
   } finally { busy = false; }
 };
 function preMatch(P) {
@@ -289,7 +292,7 @@ function preMatch(P) {
   G._P = P;
 }
 A.playLive = () => { closeModal(); startLive(G, G._P); render(); };
-A.playSim = () => { closeModal(); finishWeek(runSlot(G.W)); };
+A.playSim = async () => { if (busy) return; busy = true; try { closeModal(); await finishWeek(runSlot(G.W)); } finally { busy = false; } };
 A.preTactics = () => { closeModal(); G.view = 'tattiche'; render(); };
 export function stopLive() { if (G.live && G.live.timer) clearInterval(G.live.timer); G.live = null; }
 A.stopLive = stopLive;

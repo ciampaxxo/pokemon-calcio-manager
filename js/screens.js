@@ -501,7 +501,7 @@ function facEffect(t, k, l) {
     case 'st': return `${l === t.fac.st ? `${t.stad.toLocaleString('it-IT')} posti` : `almeno ${Math.max(t.stad, CAP[l - 1]).toLocaleString('it-IT')} posti`} · biglietti +${(l - 1) * 6}%`;
     case 'tr': return `crescita in allenamento ×${(.85 + l / 5 * .45).toFixed(2)} · infortuni in allenamento ×${(1.3 - .1 * l).toFixed(1)}`;
     case 'md': return `durata infortuni ×${(1.12 - .04 * l).toFixed(2)} · recupero +${l * 5}%`;
-    case 'yo': return `giovani più forti (+${l * 3} di qualità) · ${l >= 4 ? 'fino a 4' : l >= 2 ? 'fino a 3' : 'fino a 2'} arrivi l’anno`;
+    case 'yo': return `giovani più forti (+${l * 2} di qualità) · ${l >= 4 ? 'fino a 4' : l >= 2 ? 'fino a 3' : 'fino a 2'} arrivi l’anno`;
     case 'lab': return `conoscenza degli osservatori ×${(.7 + l * .12).toFixed(2)} a settimana`;
     case 'mkt': return `vendite ×${l} rispetto al livello 1`;
   }

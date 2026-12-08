@@ -128,7 +128,7 @@ function needOf(W, t, up = false) {
 function tryBuy(W, t, listed, idx, up = false) {
   const need = needOf(W, t, up); if (!need) return;
   const inc = incomeYear(W, t), feeW = 1.5 * clamp(40 / inc, .25, 1.5);
-  const budget = Math.max(0, Math.min(t.bal * .45, inc * .8)), wages = wageBill(W, t), cap = incomeYear(W, t) * .95;
+  const budget = Math.max(0, Math.min(t.bal * .45, inc * (t.bal > inc * 1.5 ? 1.3 : .8))), wages = wageBill(W, t), cap = incomeYear(W, t) * .95;
   const pool = new Set();
   for (const p of listed) if (natRole(p) === need.role) pool.add(p);
   // dall'archivio: chi è sopra la soglia, fino a 15 punti oltre (i più forti costano troppo per i più)
