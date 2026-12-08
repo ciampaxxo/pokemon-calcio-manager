@@ -30,10 +30,10 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
 
 ## Dati
 
-Statistiche e sprite vengono dal progetto Pokérole Companion (`dati.json`, `sprite.json`); il BST di ogni forma viene dai file PBS di Pokémon Essentials in `tools/pbs/`. Si convertono con:
+Specie, tipi, ritratti e misure vengono dal progetto Pokérole Companion (`dati.json`, `sprite.json`). Le statistiche base (da cui derivano gli attributi calcistici) e il BST di ogni forma vengono dai file PBS di Pokémon Essentials in `tools/pbs/`; gli sprite del campo sono i Followers di Essentials, impacchettati in `data/followers/`. Si convertono con (il terzo argomento, la cartella Followers, serve solo per rifare gli atlanti):
 
 ```
-python3 tools/build-data.py ../Pokerole-Companion-app/dati.json ../Pokerole-Companion-app/sprite.json
+python3 tools/build-data.py ../Pokerole-Companion-app/dati.json ../Pokerole-Companion-app/sprite.json [cartella/Followers]
 ```
 
 Gli attributi calcistici (Velocità, Fisico, Resistenza, Tiro, Passaggio, Dribbling, Difesa, Parate) si ricavano da Forza, Destrezza, Vitalità, Speciale, Intuito, PS, altezza, peso e tipi.

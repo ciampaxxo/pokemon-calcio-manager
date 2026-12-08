@@ -85,11 +85,12 @@ for p in out:
 
 # BST dai PBS di Pokémon Essentials (tools/pbs)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pbs_bst import load as load_pbs, bst_for
+from pbs_bst import load as load_pbs, bst_for, stats_for
 _base, _forms = load_pbs(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pbs'))
 _miss = []
 for p in out:
     p['bst'] = bst_for(p['n'], _base, _forms)
+    p['bs'] = stats_for(p['n'])
     if p['bst'] is None: _miss.append(p['n']); p['bst'] = 300
 if _miss: print('senza BST:', _miss)
 

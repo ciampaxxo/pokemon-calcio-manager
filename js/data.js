@@ -110,8 +110,14 @@ export const FORMATIONS = {
 export let SPECIES = [];
 export let SPRITES = {};
 const sc = v => Math.max(1, Math.min(10, v));
+// statistica base di Pokémon Essentials (5-255) sulla scala Pokérole (1-10): sui dati delle due fonti
+// la regressione dà Pokérole ≈ stat / 25 + 1,8 per tutte le statistiche; sopra 130 la crescita rallenta,
+// perché pochi valori estremi (Deoxys Attacco, Shuckle) non dominino da soli una partita
+const ess = v => Math.max(1, Math.min(10, v <= 130 ? v / 25 + 1.8 : 7 + (v - 130) / 50));
 function baseAttrs(p) {
-  const [S, D, V, Sp, I] = p.st.map(sc), H = sc(p.hp);
+  // Forza = Attacco, Destrezza = Velocità, Vitalità = Difesa, Speciale = Att. Sp., Intuito = Dif. Sp.
+  const b = p.bs;
+  const [S, D, V, Sp, I] = b ? [b[1], b[3], b[2], b[4], b[5]].map(ess) : p.st.map(sc), H = b ? ess(b[0]) : sc(p.hp);
   const wb = Math.max(-1, Math.min(1.6, Math.log10(Math.max(p.w, .1) / 40))); // peso
   const hb = Math.max(-1, Math.min(1.5, (p.h - 1.1) * 1.1)); // altezza
   const raw = {

@@ -20,7 +20,7 @@ def norm(s):
     s = s.lower().replace('♀', 'f').replace('♂', 'm').replace('é', 'e')
     return re.sub(r'[^a-z0-9]', '', s)
 
-BASE_ID, FORM_NO = {}, {}
+BASE_ID, FORM_NO, STATS, FORM_STATS = {}, {}, {}, {}
 
 def load(folder):
     base, forms, ids = {}, {}, {}
@@ -29,8 +29,10 @@ def load(folder):
         if not os.path.exists(p): continue
         for s in sections(p):
             if 'BaseStats' not in s: continue
-            bst = sum(int(x) for x in s['BaseStats'].split(','))
+            st = [int(x) for x in s['BaseStats'].split(',')]
+            bst = sum(st)
             base[norm(s.get('Name', s['_id']))] = bst
+            STATS[norm(s.get('Name', s['_id']))] = st
             BASE_ID[norm(s.get('Name', s['_id']))] = s['_id']
             ids[s['_id']] = (s.get('Name', s['_id']), bst)
     for fn in ('pokemon_forms.txt', 'pokemon_forms_Gen_9_Pack.txt'):
@@ -42,7 +44,9 @@ def load(folder):
             name = ids[sid][0]
             FORM_NO.setdefault(norm(name), []).append((s.get('FormName', ''), int(fno)))
             if 'BaseStats' not in s: continue
-            forms.setdefault(norm(name), []).append((s.get('FormName', ''), sum(int(x) for x in s['BaseStats'].split(','))))
+            st = [int(x) for x in s['BaseStats'].split(',')]
+            forms.setdefault(norm(name), []).append((s.get('FormName', ''), sum(st)))
+            FORM_STATS.setdefault(norm(name), []).append((s.get('FormName', ''), st))
     return base, forms
 
 # nomi scritti diversamente nei dati Pokérole
@@ -100,3 +104,15 @@ def essentials_id(name):
         sc = sum(1 for w in words if w and w in fn)
         if sc > score: best, score = n, sc
     return f'{sid}_{best}' if best else sid
+
+def stats_for(name):
+    """statistiche base [PS, Attacco, Difesa, Velocità, Att. Sp., Dif. Sp.] della forma (ordine dei PBS)."""
+    key, words = _split(name)
+    if key is None: return None
+    if not words: return STATS[key]
+    best, score = None, 0
+    for fname, st in FORM_STATS.get(key, []):
+        fn = norm(fname)
+        sc = sum(1 for w in words if w and w in fn)
+        if sc > score: best, score = st, sc
+    return best or STATS[key]
