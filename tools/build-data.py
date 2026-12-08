@@ -94,22 +94,51 @@ for p in out:
 if _miss: print('senza BST:', _miss)
 
 # sprite "Followers" di Essentials (fogli 4x4: giù, sinistra, destra, su) per il campo della partita in diretta.
-# Con un terzo argomento (la cartella Followers) si copiano in data/followers; senza, si usano quelli già copiati.
-import shutil
+# Con un terzo argomento (la cartella Followers) i fogli si dimezzano (quasi tutti sono disegnati ingranditi 2x)
+# e si impacchettano in pochi atlanti data/followers/atlasN.png; ogni forma riceve fa = [atlante, x, y, lato, lato originale].
+# Senza il terzo argomento si tengono gli atlanti e le coordinate già calcolati.
 from pbs_bst import essentials_id
-_fdir = 'data/followers'
-os.makedirs(_fdir, exist_ok=True)
 _src = sys.argv[3] if len(sys.argv) > 3 else None
-_have = set(x[:-4] for x in os.listdir(_src or _fdir) if x.endswith('.png'))
-_used = set()
-for p in out:
-    e = essentials_id(p['n'])
-    if e and e not in _have: e = e.split('_')[0]
-    if not e or e not in _have: continue
-    p['fw'] = e; _used.add(e)
 if _src:
-    for e in _used: shutil.copyfile(os.path.join(_src, e + '.png'), os.path.join(_fdir, e + '.png'))
-print('followers', len(_used), 'file per', sum(1 for p in out if 'fw' in p), 'forme')
+    from PIL import Image
+    _have = set(x[:-4] for x in os.listdir(_src) if x.endswith('.png'))
+    keys = {}
+    for p in out:
+        e = essentials_id(p['n'])
+        if e and e not in _have: e = e.split('_')[0]
+        if e and e in _have: keys[p['n']] = e
+    imgs, orig = {}, {}
+    for e in sorted(set(keys.values())):
+        im = Image.open(os.path.join(_src, e + '.png')).convert('RGBA')
+        w = im.size[0]; orig[e] = w
+        half = im.resize((w // 2, w // 2), Image.NEAREST)
+        # dimezzato solo se è davvero un ingrandimento 2x (altrimenti si perderebbero dettagli)
+        if half.resize((w, w), Image.NEAREST).tobytes() == im.tobytes(): im = half
+        imgs[e] = im
+    A = 2048; atl = []; pos = {}
+    cur = None; x = y = sh = 0
+    for e in sorted(imgs, key=lambda k: -imgs[k].size[0]):
+        w = imgs[e].size[0]
+        if cur is None or x + w > A:
+            x = 0; y += sh; sh = 0
+        if cur is None or y + w > A:
+            cur = Image.new('RGBA', (A, A)); atl.append(cur); x = y = sh = 0
+        cur.paste(imgs[e], (x, y)); pos[e] = [len(atl) - 1, x, y, w, orig[e]]
+        x += w; sh = max(sh, w)
+    os.makedirs('data/followers', exist_ok=True)
+    for old in os.listdir('data/followers'): os.remove(os.path.join('data/followers', old))
+    for i, im in enumerate(atl):
+        bb = im.getbbox(); im = im.crop((0, 0, A, bb[3]))
+        im.save(f'data/followers/atlas{i}.png', optimize=True)
+    for p in out:
+        if p['n'] in keys: p['fa'] = pos[keys[p['n']]]
+    print('followers', len(imgs), 'fogli in', len(atl), 'atlanti')
+else:
+    try:
+        prev = {q['n']: q.get('fa') for q in json.load(open('data/pokemon.json', encoding='utf-8'))}
+        for p in out:
+            if prev.get(p['n']): p['fa'] = prev[p['n']]
+    except FileNotFoundError: pass
 json.dump(out, open('data/pokemon.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 json.dump({p['k']: spr['s'][p['k']] for p in out}, open('data/sprites.json', 'w'), separators=(',', ':'))
 print(len(out), 'specie')

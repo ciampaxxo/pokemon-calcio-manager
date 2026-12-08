@@ -5,11 +5,12 @@
 import { SPECIES } from './data.js';
 
 const IMG = {};
+// fa = [atlante, x, y, lato del foglio nell'atlante, lato originale]
 function sheet(sp) {
-  const k = SPECIES[sp].fw; if (!k) return null;
-  if (!IMG[k]) { const i = new Image(); i.src = `data/followers/${k}.png`; IMG[k] = i; }
-  const i = IMG[k];
-  return i.complete && i.naturalWidth ? i : null;
+  const fa = SPECIES[sp].fa; if (!fa) return null;
+  if (!IMG[fa[0]]) { const i = new Image(); i.src = `data/followers/atlas${fa[0]}.png`; IMG[fa[0]] = i; }
+  const i = IMG[fa[0]];
+  return i.complete && i.naturalWidth ? { i, fa } : null;
 }
 const ATT = [0, 7, 15, 22], DEF = [-2, 3, 9, 15];
 const BALL = [.3, .5, .72, .9];
@@ -96,11 +97,11 @@ export function drawPitch(cv, m, teams, speed) {
     const col = S.cols[o.k];
     c.fillStyle = '#0006'; c.beginPath(); c.ellipse(px, py, size * .3, size * .1, 0, 0, Math.PI * 2); c.fill();
     c.strokeStyle = col; c.lineWidth = 3 * dpr; c.beginPath(); c.ellipse(px, py, size * .32, size * .12, 0, 0, Math.PI * 2); c.stroke();
-    const img = sheet(o.sp);
-    if (img) {
-      const fs = img.naturalWidth / 4, scale = Math.pow(fs / 64, .55), sz = size * scale;
+    const sh = sheet(o.sp);
+    if (sh) {
+      const [, ax, ay, w, w0] = sh.fa, fs = w / 4, scale = Math.pow(w0 / 256, .55), sz = size * scale;
       const fr = moving ? Math.floor(o.ph) % 4 : 0;
-      c.drawImage(img, fr * fs, o.dir * fs, fs, fs, px - sz / 2, py - sz * .82, sz, sz);
+      c.drawImage(sh.i, ax + fr * fs, ay + o.dir * fs, fs, fs, px - sz / 2, py - sz * .82, sz, sz);
     } else { c.fillStyle = col; c.beginPath(); c.arc(px, py - size * .25, size * .2, 0, Math.PI * 2); c.fill(); }
     if (o.n) {
       c.font = `700 ${Math.round(size * .2)}px Saira Condensed, Arial Narrow, sans-serif`; c.textAlign = 'center';
