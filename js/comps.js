@@ -154,7 +154,10 @@ import { TYPE_COL as TYPE_COLORS } from './data.js';
 // ---------- partite di uno slot ----------
 export function fixturesFor(W, slot) {
   const k = slot[0], n = +slot.slice(1), out = [];
-  if (k === 'L') {
+  if (k === 'P') {
+    // amichevoli di precampionato organizzate dall'allenatore
+    for (const f of W.fr || []) if (f.slot === slot) out.push({ c: 'F', h: f.h, a: f.a });
+  } else if (k === 'L') {
     for (const c of Object.values(W.comps)) if (c && c.t === 'L') for (const [h, a] of c.rounds[n - 1] || []) out.push({ c: c.id, h, a, r: n - 1 });
   } else if (k === 'C') {
     for (const c of Object.values(W.comps)) if (c && c.t === 'K') { const R = c.rounds[n - 1]; if (R) R.ties.forEach((t, i) => out.push({ c: c.id, h: t.a, a: t.b, ko: 1, ri: n - 1, ti: i, neutral: n === CUP_ROUNDS.length })); }
@@ -179,7 +182,7 @@ export function fixturesFor(W, slot) {
 
 // registra il risultato nella competizione; `pen` = [rigori casa, trasferta] se serviti
 export function record(W, fx, r, pen) {
-  const c = W.comps[fx.c]; if (!c) return;
+  const c = W.comps[fx.c]; if (!c || c.t === 'F') return;
   if (c.t === 'L') { (c.res[fx.r] ||= []).push({ h: fx.h, a: fx.a, hg: r.hg, ag: r.ag }); addResult(c.tab, fx.h, fx.a, r.hg, r.ag); return; }
   if (fx.g != null) { const g = c.groups[fx.g]; (g.res[fx.r] ||= []).push({ h: fx.h, a: fx.a, hg: r.hg, ag: r.ag }); addResult(g.tab, fx.h, fx.a, r.hg, r.ag); return; }
   const R = fx.c.startsWith('C:') ? c.rounds[fx.ri] : c.ko[fx.ri];
@@ -248,13 +251,13 @@ export function afterSlot(W, slot) {
   }
 }
 export function compWinner(c) {
-  if (!c) return null;
+  if (!c || c.t === 'F') return null;
   if (c.t === 'L') return sortTable(c.tab, c.teams)[0];
   const R = c.t === 'K' ? c.rounds[c.rounds.length - 1] : c.ko[c.ko.length - 1];
   return R && R.ties.length === 1 && R.ties[0].w != null ? R.ties[0].w : null;
 }
 export function compRunnerUp(c) {
-  if (!c) return null;
+  if (!c || c.t === 'F') return null;
   if (c.t === 'L') return sortTable(c.tab, c.teams)[1];
   const R = c.t === 'K' ? c.rounds[c.rounds.length - 1] : c.ko[c.ko.length - 1];
   if (!R || R.ties.length !== 1 || R.ties[0].w == null) return null;

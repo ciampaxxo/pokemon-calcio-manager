@@ -4,6 +4,7 @@ import { bestFormation, recount, legendaries, rebornAsYouth, isUnique, joinBlock
 import { Match, shootout, pname } from './engine.js';
 import { buildCalendar, setupComps, computeQual, fixturesFor, record, needsShootout, afterSlot, setupTypeCup, team, leagueId, cupId, CL, EL, TC, COMP_NAME, sortTable, compWinner, compRunnerUp, windowOpen, slotLabel } from './comps.js';
 import { rnd, ri, pick, chance, clamp, shuffle, gauss } from './rng.js';
+import { aiMarket, returnLoans, setBudgets, logTx, aiTarget, SQUAD_START, wageBill, acceptLoan } from './market.js';
 import { FAC, facWeek, ticketMult, seats, injMult, recMult, trInjMult, labMult } from './facilities.js';
 
 // ---------- economia ----------
@@ -38,20 +39,23 @@ export function startCareer(W, opt) {
     staffMarket: [], kn: Object.fromEntries(REGIONS.map(r => [r, 15])), scoutReg: null, apps: [], hist: [], natType: opt.natType || null, seen: {}
   };
   if (opt.team != null) { const t = W.teams[opt.team]; W.user.kn[t.reg] = 70; W.user.scoutReg = t.reg; t.mgr = { n: W.user.name, rep: W.user.rep, user: true }; }
+  if (opt.founded) W.user.fnd = opt.team;
   W.inbox = []; W.news = []; W.vac = []; W.sent = {};
   newSeason(W, true);
-  if (opt.founded) W.user.fnd = opt.team;
   if (opt.founded) msg(W, 'board', `È nato ${W.teams[opt.team].n}`, `Il club che hai fondato prende il posto di ${opt.founded}, fallito in estate: i suoi giocatori sono ora svincolati. Si parte da ${DIV_NAME[DIVS - 1]}, con strutture al livello 1 e un budget di ${money(W.teams[opt.team].bal)}. I soci fondatori chiedono la promozione entro tre stagioni. Le strutture si migliorano dalla pagina Strutture.`);
   if (opt.founded) news(W, 'club', `${opt.founded} fallisce: al suo posto in ${DIV_NAME[DIVS - 1]} di ${W.teams[opt.team].reg} nasce ${W.teams[opt.team].n}, fondato da ${W.user.name}.`, [opt.team]);
-  else msg(W, 'board', 'Benvenuto in panchina', `La dirigenza di ${W.teams[opt.team].n} ti dà il benvenuto. Obiettivo della stagione: ${W.user.obj.txt}. Hai a disposizione ${money(W.teams[opt.team].bal)} per il mercato.`);
+  else msg(W, 'board', 'Benvenuto in panchina', `La dirigenza di ${W.teams[opt.team].n} ti dà il benvenuto. Obiettivo della stagione: ${W.user.obj.txt}. La dirigenza ti mette a disposizione ${money(W.user.tb)} per il mercato e ${money(W.user.wb)} l’anno per gli stipendi.`);
 }
 export function makeStaffSet(rep) {
   const o = {};
   for (const r of Object.keys(STAFF_ROLES)) o[r] = makeStaff(r, clamp(Math.round(rep / 25 + gauss() * .7), 1, 5));
   return o;
 }
+export const staffWage = st => Math.round((.15 + st * st * .12) * 100) / 100;
+export const courseCost = st => Math.round((.3 + st * st * .2) * 10) / 10;
+export const courseWeeks = st => 4 + st * 2;
 export function makeStaff(role, st) {
-  return { n: personName(), role, st, spec: SPEC[role].length ? pick(SPEC[role]) : null, w: Math.round((.15 + st * st * .12) * 100) / 100 };
+  return { n: personName(), role, st, spec: SPEC[role].length ? pick(SPEC[role]) : null, w: staffWage(st) };
 }
 export const money = v => (Math.abs(v) >= 1 ? (Math.round(v * 10) / 10).toLocaleString('it-IT') + ' M ₽' : Math.round(v * 1000).toLocaleString('it-IT') + ' mila ₽');
 
@@ -83,7 +87,8 @@ export function newSeason(W, first) {
   // numeri di maglia
   for (const t of W.teams) assignNumbers(W, t);
   const u = userTeam(W);
-  if (u) { fillSquad(W, u, SQUAD_MAX - 1); setObjective(W); offerSponsors(W); }
+  W.fr = []; W.pend = [];
+  if (u) { fillSquad(W, u, SQUAD_START); setObjective(W); offerSponsors(W); setBudgets(W); }
   W.user && (W.user.staffMarket = Object.keys(STAFF_ROLES).flatMap(r => [makeStaff(r, ri(1, 5)), makeStaff(r, ri(1, 4))]));
   news(W, 'season', `Inizia la stagione ${W.season}: in palio ${REGIONS.length * DIVS} campionati, ${REGIONS.length} coppe nazionali aperte a tutti i club, la Lega dei Campioni, la Coppa delle Regioni e la Coppa dei Tipi.`);
 }
@@ -126,6 +131,7 @@ export function weatherFor(W, h) { const t = team(W, h); return pick(REGION_WEAT
 export function prepareSlot(W) {
   const slot = slotCode(W);
   if (!slot) return null;
+  if (slot[0] === 'P' && (W.fr || []).length && !W.comps.F) W.comps.F = { id: 'F', t: 'F', n: 'Amichevole', teams: [] };
   if (slot === 'T1' && !W.comps[TC]) setupTypeCup(W);
   for (const t of W.teams) if (!(t.mgr && t.mgr.user)) { aiTactics(W, t); autoPick(W, t); }
   const fx = fixturesFor(W, slot);
@@ -222,7 +228,7 @@ function settle(W, f, r) {
   }
   if (!isNat && r.motm && W.players[r.motm]) W.players[r.motm].st.mvp++;
   for (const c of r.cards) {
-    const p = W.players[c.id]; if (!p || isNat) continue;
+    const p = W.players[c.id]; if (!p || isNat || comp?.t === 'F') continue;
     if (c.c === 'y') { p.st.yc++; p.ycAcc++; if (p.ycAcc >= 6) { p.ban = (p.ban || 0) + 1; p.ycAcc = 0; } }
     else { p.st.rc++; p.ban = (p.ban || 0) + 1; }
   }
@@ -244,7 +250,7 @@ function settle(W, f, r) {
   // incasso del botteghino per la squadra di casa
   if (!f.neutral && H && !H.nat) {
     const fill = clamp(.55 + H.rep / 220 + (A.rep - 50) / 400 + (f.ko ? .12 : 0), .3, 1);
-    const price = TICKET[H.div] * ticketMult(H) * (f.c.startsWith('E:') ? 1.5 : 1);
+    const price = TICKET[H.div] * ticketMult(H) * (f.c.startsWith('E:') ? 1.5 : f.c === 'F' ? .4 : 1);
     earn(H, 'Biglietti', seats(H) * fill * price / 1e6);
   }
   // fiducia della dirigenza
@@ -257,7 +263,7 @@ function settle(W, f, r) {
   if (u != null && (f.h === u || f.a === u)) {
     const me = W.teams[u], my = f.h === u ? r.hg : r.ag, ot = f.h === u ? r.ag : r.hg, op = f.h === u ? A : H;
     news(W, 'mine', `${H.n} ${r.hg}-${r.ag} ${A.n} (${comp.n})` + (r.pen ? `, ai rigori ${r.pen[0]}-${r.pen[1]}` : ''), [f.h, f.a]);
-    if (!league && comp.t !== 'L' && W.user) W.user.conf = clamp(W.user.conf + (my > ot ? 1 : my < ot ? -1 : 0), 0, 100);
+    if (!league && comp.t !== 'L' && comp.t !== 'F' && W.user) W.user.conf = clamp(W.user.conf + (my > ot ? 1 : my < ot ? -1 : 0), 0, 100);
     me.last = { op: op.id, my, ot, c: comp.n };
     (W.user.res ||= []).push({ s: W.season, w: W.week, c: f.c, cn: comp.n, h: f.h, a: f.a, hg: r.hg, ag: r.ag, pen: r.pen || null, g: r.goals.map(g => ({ s: g.side, id: g.id, m: g.m })) });
     if (W.user.res.length > 200) W.user.res.shift();
@@ -310,6 +316,18 @@ function finishSlot(W, P, results) {
     earn(t, 'Sponsor', (t === u && W.user.sponsor ? W.user.sponsor.fixed : t.sponsor) / nSlots);
     if (t.bal < 0) spend(t, 'Interessi', -t.bal * .004);
   }
+  if (u) {
+    // prestito bancario: una rata a settimana
+    const d = u.debt;
+    if (d) { const r = Math.min(d.left, d.rate); spend(u, 'Rate del prestito', r); d.left = Math.round((d.left - r) * 1000) / 1000; if (d.left <= 0.0005) { u.debt = null; msg(W, 'board', 'Prestito restituito', 'Hai pagato l’ultima rata del prestito bancario.'); } }
+    // corso di aggiornamento dello staff
+    const c = W.user.course;
+    if (c && --c.left <= 0) {
+      const s = W.user.staff[c.role]; s.st = Math.min(5, s.st + 1); s.w = staffWage(s.st);
+      W.user.course = null;
+      msg(W, 'board', `${s.n} ha finito il corso`, `${s.n} (${STAFF_ROLES[c.role].toLowerCase()}) ora vale ${'★'.repeat(s.st)}. Con la qualifica in più, il suo stipendio sale a ${money(s.w)} l'anno.`);
+    }
+  }
   // strutture: cantieri, manutenzione, merchandising
   facWeek(W, nSlots, (t, k, to) => {
     if (t === u) msg(W, 'board', `Lavori finiti: ${FAC[k].n} al livello ${to}`, k === 'st' ? `Il nuovo ${t.sn || 'stadio'} ha ${t.stad.toLocaleString('it-IT')} posti.` : `La struttura è pronta ed è già in funzione.`);
@@ -318,7 +336,7 @@ function finishSlot(W, P, results) {
   // premi coppe a eliminazione e internazionali
   prizes(W, slot, results);
   // mercato
-  if (windowOpen(W)) { aiTransfers(W); if (u) incomingBids(W); }
+  if (windowOpen(W)) { aiMarket(W); if (u) incomingBids(W); }
   freeAgentMarket(W);
   // osservatori
   if (W.user) {
@@ -430,7 +448,8 @@ export function takeJob(W, tid) {
   W.user.staff = makeStaffSet(t.rep);
   setObjective(W);
   news(W, 'mgr', `${t.n} affida la panchina a ${W.user.name}.`, [tid]);
-  msg(W, 'board', `Benvenuto a ${t.n}`, `Obiettivo della stagione: ${W.user.obj.txt}. Budget: ${money(t.bal)}.`);
+  setBudgets(W);
+  msg(W, 'board', `Benvenuto a ${t.n}`, `Obiettivo della stagione: ${W.user.obj.txt}. Budget per il mercato ${money(W.user.tb)}, per gli stipendi ${money(W.user.wb)} l’anno.`);
 }
 
 // ---------- posta settimanale ----------
@@ -459,6 +478,7 @@ export function sellerMin(W, p, buyer) {
 export function evaluateBid(W, buyer, p, fee) {
   if (p.team < 0) return { res: 'ok', ask: 0 };
   const t = W.teams[p.team];
+  if (p.loan) return { res: 'no', why: `${pname(W, p.id)} è in prestito: a fine stagione torna al suo club.` };
   if (t.pl.length <= SQUAD_MIN) return { res: 'no', why: `${t.n} non può privarsi di altri giocatori.` };
   const blk = joinBlock(W, buyer, p); if (blk) return { res: 'no', why: blk };
   const top3 = t.pl.map(id => W.players[id]).sort((a, b) => ovr(b) - ovr(a)).slice(0, 3);
@@ -514,47 +534,11 @@ export function renew(W, p, wage, years) {
   p.con = { w: wage, y: years }; p.mor = clamp(p.mor + 8, 10, 100);
   return { ok: true };
 }
-// le squadre del computer comprano per coprire il ruolo più debole
-function aiTransfers(W) {
-  const all = W.teams;
-  for (const t of all) {
-    if (t.mgr && t.mgr.user) continue;
-    if (rnd() > .12) continue;
-    const slots = t.xi.map((id, i) => [id, i]).filter(([id]) => id != null);
-    if (!slots.length) continue;
-    const f = (t.tac && t.tac.f) || '4-4-2';
-    const { FORMATIONS } = W._F || {};
-    const weakest = slots.map(([id, i]) => [id, i, ovr(W.players[id])]).sort((a, b) => a[2] - b[2])[0];
-    const role = natRole(W.players[weakest[0]]);
-    const budget = Math.max(0, t.bal * .45);
-    let best = null, bv = weakest[2] + 3;
-    // candidati: squadre più deboli della stessa regione, altre regioni, svincolati
-    const sample = [];
-    for (let k = 0; k < 40; k++) { const o = pick(all); if (o !== t && !(o.mgr && o.mgr.user) && o.rep <= t.rep + 5) sample.push(pick(o.pl)); }
-    for (let k = 0; k < 15; k++) sample.push(pick(W.fa));
-    for (const id of sample) {
-      const p = W.players[id]; if (!p || p.inj || natRole(p) !== role) continue;
-      if (SPECIES[p.sp].leg && legCount(W, t) >= LEG_MAX) continue;
-      const o = ovr(p); if (o <= bv) continue;
-      const fee = p.team >= 0 ? sellerMin(W, p, t) : 0;
-      if (fee > budget) continue;
-      if (p.team >= 0 && evaluateBid(W, t, p, fee).res !== 'ok') continue;
-      best = p; bv = o;
-    }
-    if (!best) continue;
-    const fee = best.team >= 0 ? sellerMin(W, best, t) : 0;
-    const from = best.team >= 0 ? W.teams[best.team] : null;
-    // rosa piena: per far posto se ne va il più debole
-    if (t.pl.length >= SQUAD_MAX) { const w = t.pl.map(id => W.players[id]).sort((a, b) => ovr(a) - ovr(b))[0]; moveTo(W, w, null, 0, 0, 0); }
-    moveTo(W, best, t, fee, wageAsk(W, best, t), ri(1, 4));
-    if (bv >= 76 || (from && W.user && from.id === W.user.team)) news(W, 'transfer', `${t.n} acquista ${SPECIES[best.sp].n} (${bv}) ${from ? 'da ' + from.n : 'dagli svincolati'}${fee ? ' per ' + money(fee) : ''}.`, [best.id]);
-  }
-}
-// gli svincolati firmano con chi ha la rosa corta
+// gli svincolati firmano con chi è sotto le 15 unità (la crescita della rosa passa dal mercato)
 function freeAgentMarket(W) {
   for (const t of W.teams) {
     if (t.mgr && t.mgr.user) continue;
-    while (t.pl.length < SQUAD_MAX && W.fa.length) {
+    while (t.pl.length < SQUAD_START && W.fa.length) {
       const c = W.fa.map(id => W.players[id]).filter(p => p && !p.inj && !joinBlock(W, t, p)).sort((a, b) => ovr(b) - ovr(a)).slice(0, 30);
       if (!c.length) break;
       const p = pick(c);
@@ -581,7 +565,11 @@ export function acceptBid(W, d) {
   if (!p || p.team !== W.user.team) return 'Il giocatore non è più nella tua rosa.';
   if (!windowOpen(W)) return 'La finestra di mercato è chiusa.';
   const from = W.teams[p.team];
+  if (p.loan) return `${pname(W, p.id)} è in prestito da un altro club.`;
+  if (b.bal < d.fee) return `${b.n} non ha più i soldi per l'operazione.`;
   moveTo(W, p, b, d.fee, wageAsk(W, p, b), ri(2, 4));
+  logTx(W, { p: p.id, sp: p.sp, from: from.id, to: b.id, fee: d.fee, k: 't', o: ovr(p) });
+  if (W.user.tb != null) W.user.tb = Math.round((W.user.tb + d.fee * .75) * 10) / 10;
   news(W, 'transfer', `${from.n} cede ${SPECIES[p.sp].n} a ${b.n} per ${money(d.fee)}.`, [p.id]);
   return `${pname(W, p.id)} ceduto a ${b.n} per ${money(d.fee)}.`;
 }
@@ -652,6 +640,8 @@ export function endSeason(W) {
       for (const id of down) { W.teams[id].div = d + 1; W.teams[id].rep = clamp(W.teams[id].rep - 6, 5, 99); sum.rele.push(id); }
     }
   }
+  // i prestiti finiscono: tutti tornano al club proprietario
+  returnLoans(W);
   // età, contratti, ritiri, crescita di fine stagione
   for (const p of Object.values(W.players)) {
     if (p.retired) continue;
@@ -667,7 +657,7 @@ export function endSeason(W) {
       if (t.mgr && t.mgr.user) { news(W, 'transfer', `${SPECIES[p.sp].n} lascia ${t.n} a parametro zero.`, [p.id]); moveTo(W, p, null, 0, 0, 0); }
       else {
         const rank = t.pl.map(id => W.players[id]).sort((a, b) => ovr(b) - ovr(a)).indexOf(p);
-        if (p.age < 33 && rank < SQUAD_MAX && rnd() < .8) p.con = { w: askWage(p, t.rep), y: ri(1, 4) };
+        if (p.age < 33 && rank < aiTarget(t) && rnd() < .8) p.con = { w: askWage(p, t.rep), y: ri(1, 4) };
         else moveTo(W, p, null, 0, 0, 0);
       }
     }
@@ -689,8 +679,8 @@ export function endSeason(W) {
       const p = W.players[id]; if (!p) continue;
       if (p.age >= 18 && !isU) {
         const worst = t.pl.map(x => W.players[x]).sort((a, b) => ovr(a) - ovr(b))[0];
-        if (t.pl.length < SQUAD_MAX || (worst && ovr(p) >= ovr(worst) - 4)) {
-          if (t.pl.length >= SQUAD_MAX) moveTo(W, worst, null, 0, 0, 0);
+        if (t.pl.length < aiTarget(t) || (worst && ovr(p) >= ovr(worst) - 4)) {
+          if (t.pl.length >= aiTarget(t)) moveTo(W, worst, null, 0, 0, 0);
           t.yth = t.yth.filter(x => x !== id); t.pl.push(id); p.yt = 0; p.con = { w: askWage(p, t.rep), y: 3 };
         }
         else { t.yth = t.yth.filter(x => x !== id); p.yt = 0; moveTo(W, p, null, 0, 0, 0); }
@@ -698,15 +688,19 @@ export function endSeason(W) {
     }
     const q = isU && W.user.staff.giov ? W.user.staff.giov.st - 3 : 0;
     t.yth = (t.yth || []).concat(makeYouth(W, t, Math.max(isU ? 2 : 0, Math.min(ri(1, 2) + (t.fac.yo >= 4 ? 1 : 0) + (t.fac.yo >= 2 && rnd() < .5 ? 1 : 0), 6 - (t.yth || []).length)), q));
-    if (isU) msg(W, 'youth', 'Nuovi arrivi nelle giovanili', `Sono arrivati ${t.yth.slice(-4).map(id => pname(W, id)).join(', ')}. Li trovi nella sezione Giovanili.`);
+    if (isU) {
+      msg(W, 'youth', 'Nuovi arrivi nelle giovanili', `Sono arrivati ${t.yth.slice(-4).map(id => pname(W, id)).join(', ')}. Li trovi nella sezione Giovanili.`);
+      const wk = t.yth.slice(-4).map(id => W.players[id]).filter(p => p && p.pot >= 11);
+      if (wk.length) msg(W, 'youth', `Un possibile fenomeno: ${wk.map(p => pname(W, p.id)).join(', ')}`, `Il responsabile delle giovanili è entusiasta: ${wk.map(p => `${pname(W, p.id)} (${p.age} anni, potenziale ${p.pot >= 13 ? 'eccezionale' : 'altissimo'})`).join(', ')}. Fallo crescere con pazienza.`);
+    }
   }
   // svincolati: tolti i più vecchi, aggiunti nuovi
-  const FA_MIN = W.teams.length * .8, FA_MAX = W.teams.length * 1.2;
+  const FA_MIN = W.teams.length * 2, FA_MAX = W.teams.length * 3.5;
   W.fa = W.fa.filter(id => { const p = W.players[id]; if (!p || p.age > 35) { if (p) retirePlayer(W, p); return false; } return true; });
   if (W.fa.length > FA_MAX) { const keep = W.fa.map(id => W.players[id]).sort((a, b) => ovr(b) - ovr(a)); for (const p of keep.slice(FA_MAX)) retirePlayer(W, p); }
   while (W.fa.length < FA_MIN) { const role = pick(ROLES), age = ri(18, 33); const p = makePlayer(W, pickSpecies(role, 45 + rnd() * 22, age, pick(REGIONS), C), age, { rep: 20 }); W.fa.push(p.id); }
   // a chi resta con la rosa corta
-  for (const t of W.teams) if (!(t.mgr && t.mgr.user)) while (t.pl.length < SQUAD_MAX && W.fa.length) {
+  for (const t of W.teams) if (!(t.mgr && t.mgr.user)) while (t.pl.length < SQUAD_START && W.fa.length) {
     const c = W.fa.map(id => W.players[id]).filter(p => p && !joinBlock(W, t, p)).sort((a, b) => ovr(b) - ovr(a)).slice(0, 20);
     if (!c.length) break;
     const p = pick(c); moveTo(W, p, t, 0, wageAsk(W, p, t), ri(1, 3));

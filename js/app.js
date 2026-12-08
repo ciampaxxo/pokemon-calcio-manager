@@ -281,7 +281,7 @@ function preMatch(P) {
   const W = G.W, f = P.userFx, me = W.user.team, H = team(W, f.h), Aw = team(W, f.a);
   const opp = f.h === me ? Aw : H;
   const out = userTeam(W).pl.map(id => W.players[id]).filter(p => p.inj || p.ban);
-  modal(`<h4>${esc(W.comps[f.c].n)} · ${esc(slotLabel(P.slot))}</h4>
+  modal(`<h4>${esc(W.comps[f.c]?.n || 'Amichevole')} · ${esc(slotLabel(P.slot))}</h4>
     <div class="board"><div class="tm">${crest(H, 40)}${boardName(H)}</div><div class="sc mut" style="font-size:28px">VS</div><div class="tm r">${boardName(Aw)}${crest(Aw, 40)}</div></div>
     <div class="row sp"><span>Forza: <b class="num">${teamOvr(W, H)}</b> contro <b class="num">${teamOvr(W, Aw)}</b></span><span class="mut">Meteo: ${esc(f.weather)}${f.neutral ? ' · campo neutro' : ''}</span></div>
     <p class="mut" style="margin:0">${esc(opp.n)} gioca con il ${esc(opp.tac.f)} (${esc(opp.tac.style || 'equilibrato')}).${out.length ? ` Indisponibili da noi: ${out.map(p => esc(SPECIES[p.sp].n)).join(', ')}.` : ''}</p>

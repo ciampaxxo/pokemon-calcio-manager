@@ -5,7 +5,7 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
 ## Modalità
 
 **Carriera (principale)**
-- 4 campionati regionali (Kanto, Hoenn, Sinnoh, Galar), ognuno con 4 divisioni da 10 squadre: 160 club, con rose da 15 giocatori al massimo.
+- 4 campionati regionali (Kanto, Hoenn, Sinnoh, Galar), ognuno con 4 divisioni da 10 squadre: 160 club. Le rose partono da 15 giocatori e possono arrivare a 24 (minimo 13, con almeno 2 portieri, 4 difensori, 4 centrocampisti e 2 attaccanti).
   I Pokémon delle altre regioni giocano nel campionato più vicino: Johto con Kanto, Alola con Hoenn, Unima con Sinnoh, Kalos e Paldea con Galar.
 - Ogni forma è un Pokémon a sé e non ci sono evoluzioni. Le forme con BST di almeno 400 (statistiche di Pokémon Essentials) sono uniche: un solo esemplare al mondo. Quando uno di loro si ritira, la stessa specie torna da giovanissima nelle giovanili di un club.
   Le forme più deboli (BST sotto 400) hanno più copie e popolano soprattutto le divisioni inferiori.
@@ -21,6 +21,17 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
   - rinnovi, cessioni, finanze e sponsor;
   - le strutture della società (vedi sotto);
   - fiducia della dirigenza, esoneri e offerte di lavoro.
+- **Mercato attivo**, sull'esempio di Openfoot Manager:
+  - nelle finestre (precampionato e giornate 9-11) i club del computer comprano, vendono e si prestano giocatori fra loro: qualche centinaio di trasferimenti a stagione;
+  - ogni club mette in lista chi non gli serve e compra per coprire il reparto più scoperto o migliorare il titolare più debole, nei limiti di cassa e monte stipendi;
+  - i colpi più grossi passano dalle voci di mercato e si chiudono, o saltano, la settimana dopo;
+  - prestiti fino a fine stagione: i giovani che non giocano vanno in una divisione più bassa; anche l'utente può offrire i suoi giocatori in prestito o chiederne;
+  - arrivano offerte anche per i giocatori non in vendita;
+  - il Centro trasferimenti raccoglie movimenti ufficiali, voci, prestiti e record.
+- **Budget della dirigenza**: a inizio stagione la dirigenza fissa un budget per il mercato e uno per gli stipendi; il 75% delle cessioni torna sul mercato e i fondi si possono spostare fra i due (1 M di mercato vale 300 mila ₽ l'anno di stipendi).
+- **Staff**: oltre ad assumere, si possono mandare i collaboratori a un corso di aggiornamento che li porta a una stella in più (con lo stipendio che sale).
+- **Prestito bancario**: per uscire dal rosso o finanziare i lavori, da restituire in una stagione con l'8% di interessi.
+- **Amichevoli di precampionato** organizzate dall'allenatore, e una segnalazione quando nelle giovanili arriva un possibile fenomeno.
 - **Strutture.** Ogni club ha sei strutture, dal livello 1 al 5:
 
   | Struttura | Effetto |
@@ -39,7 +50,7 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
   - la rosa iniziale è creata in automatico, giovane e da bassa classifica; le strutture partono tutte dal livello 1;
   - i soci chiedono la promozione entro tre stagioni: fino ad allora il fondatore non può essere esonerato.
 - Le partite si giocano in diretta, con cambi e tattica a gara in corso, oppure si simulano.
-- I Pokémon crescono in allenamento e invecchiano. Squalifiche dopo 6 gialli o un rosso (una giornata), infortuni brevi: 15 giocatori bastano per una stagione.
+- I Pokémon crescono in allenamento e invecchiano. Squalifiche dopo 6 gialli o un rosso (una giornata), infortuni brevi: una rosa da 15 basta per una stagione, ma allungarla aiuta.
 
 **Web app**
 - Si installa sul telefono o sul computer (manifest e icone) e funziona anche offline, grazie al service worker `sw.js` che tiene in cache tutti i file.
@@ -80,7 +91,7 @@ node tests/world.test.mjs      # generazione del mondo
 node tests/engine.test.mjs 1200  # taratura del motore partita
 node tests/season.test.mjs 2   # due stagioni complete simulate
 node tests/rarity.test.mjs     # forme uniche, copie, rose da 15, massimo 2 leggendari per club
-node tests/clubs.test.mjs      # strutture, cantieri della CPU, club fondato, salvataggi vecchi
+node tests/clubs.test.mjs      # strutture, club fondato, mercato attivo e prestiti, salvataggi vecchi
 ```
 
 ## Struttura
@@ -91,6 +102,7 @@ node tests/clubs.test.mjs      # strutture, cantieri della CPU, club fondato, sa
 | `js/world.js` | Generazione di club e giocatori |
 | `js/engine.js` | Motore partita a zone, minuto per minuto |
 | `js/comps.js` | Competizioni e calendario |
+| `js/market.js` | Mercato fra i club, prestiti, voci, budget della dirigenza |
 | `js/facilities.js` | Strutture: costi, cantieri, manutenzione, effetti |
 | `js/season.js` | Avanzamento: allenamento, finanze, mercato, dirigenza, fine stagione |
 | `js/screens.js` | Le schermate della carriera |

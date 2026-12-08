@@ -99,7 +99,7 @@ export const COPY_CAP = 14;
 export const isUnique = sp => !!SPECIES[sp].leg || (SPECIES[sp].bst || 0) >= UNIQUE_BST;
 export const capOf = sp => isUnique(sp) ? 1 : COPY_CAP;
 // rosa: al massimo 15 giocatori, al massimo 2 leggendari per club
-export const SQUAD_MAX = 15, SQUAD_MIN = 13, LEG_MAX = 2;
+export const SQUAD_MAX = 24, SQUAD_MIN = 13, LEG_MAX = 2;
 export const legCount = (W, t) => t.pl.concat(t.yth || []).filter(id => W.players[id] && SPECIES[W.players[id].sp].leg).length;
 // può il club `t` prendere `p` in prima squadra? null se sì, altrimenti il motivo
 export function joinBlock(W, t, p) {
@@ -274,7 +274,7 @@ export function makeWorld(seedVal) {
   for (const t of W.teams) { delete t._q; t.yth = makeYouth(W, t, ri(2, 4)); }
   placeLegends(W);
   // svincolati
-  for (let i = 0; i < REGIONS.length * DIVS * 5; i++) {
+  for (let i = 0; i < REGIONS.length * DIVS * TEAMS_PER_DIV * 3; i++) {
     const role = pick(ROLES), age = ri(18, 34);
     const p = makePlayer(W, pickSpecies(role, 40 + rnd() * 25, age, pick(REGIONS), W.spc), age, { rep: 20 });
     W.fa.push(p.id);

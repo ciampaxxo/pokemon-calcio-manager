@@ -30,7 +30,14 @@ for (let s = 0; s < 2; s++) {
   const C = recount(W), dup = Object.entries(C).filter(([k, n]) => isUnique(+k.slice(1)) && n > 1).length;
   assert.equal(dup, 0, 'uniche doppie');
   console.log(`stagione ${W.season}: utente ${userTeam(W)?.n} div ${userTeam(W)?.div} pos ${W.summary.user?.pos}, palestra ${t.fac.tr}, saldo ${t.bal.toFixed(1)}, cantieri aperti ${W.teams.filter(x => x.proj).length}`);
+  const tx = W.tx.filter(e => e.s === W.season), loans = tx.filter(e => e.k === 'l').length;
+  assert(tx.filter(e => e.k === 't').length > 100, 'mercato attivo fra i club');
+  console.log('prestiti', loans, 'rientri', tx.filter(e => e.k === 'r').length, 'retired', tx.filter(e => e.k === 'l' && W.players[e.p]?.retired).length, 'gone', tx.filter(e => e.k === 'l' && !W.players[e.p]).length);
+  assert(loans > 0 && tx.filter(e => e.k === 'r').length === loans, 'i prestiti tornano a fine stagione');
+  assert(Object.values(W.players).every(p => !p.loan), 'nessun prestito aperto dopo la stagione');
+  assert(W.teams.every(x => x.pl.length <= SQUAD_MAX), 'rose entro 24');
   newSeason(W);
+  assert(W.user.tb >= 0 && W.user.wb > 0, 'budget della dirigenza');
 }
 const lv1 = W.teams.reduce((s, x) => s + FAC_KEYS.reduce((a, k) => a + x.fac[k], 0), 0);
 console.log('livelli totali delle strutture', lv0, '→', lv1);
