@@ -1,0 +1,225 @@
+// Avvio, navigazione, nuova carriera, avanzamento delle settimane.
+import { initSpecies, SPECIES, REGIONS, spriteURL } from './data.js';
+import { seed, rnd } from './rng.js';
+import { makeWorld, teamOvr, DIV_NAME } from './world.js';
+import { team, slotLabel, windowOpen, leagueId, sortTable } from './comps.js';
+import { startCareer, prepareSlot, runSlot, newSeason, userTeam, slotCode } from './season.js';
+import * as store from './store.js';
+import { esc, crest, money, modal, closeModal, toast, sprite, tName } from './ui.js';
+import { SCREENS, A, NAV, unreadCount } from './screens.js';
+import { liveView, startLive } from './live.js';
+import { draftView } from './draftui.js';
+
+export const G = { W: null, view: 'home', arg: null, slot: null, scr: 'title', draft: null, live: null, wiz: null };
+window.G = G;
+const root = document.getElementById('app');
+
+// ---------- avvio ----------
+async function boot() {
+  root.innerHTML = `<div class="loading">Carico il Pokédex…</div>`;
+  const [pk, sp] = await Promise.all([fetch('data/pokemon.json').then(r => r.json()), fetch('data/sprites.json').then(r => r.json()).catch(() => ({}))]);
+  initSpecies(pk, sp);
+  const h = location.hash.slice(1);
+  if (h === 'draft') G.scr = 'draft';
+  render();
+}
+
+export function render() {
+  const keepScroll = G.scr === 'game' && G.view === G._lastView ? window.scrollY : 0;
+  if (G.scr === 'title') root.innerHTML = titleView();
+  else if (G.scr === 'wizard') root.innerHTML = wizardView();
+  else if (G.scr === 'draft') root.innerHTML = draftView(G);
+  else if (G.scr === 'game') root.innerHTML = shellView();
+  G._lastView = G.view;
+  if (G.scr === 'title') fillSaves();
+  window.scrollTo(0, keepScroll);
+}
+A.render = render;
+
+// ---------- schermata iniziale ----------
+function titleView() {
+  const parade = Array.from({ length: 16 }, () => { const s = SPECIES[Math.floor(rnd() * SPECIES.length)]; return s.id; });
+  return `<div class="title"><div class="box">
+    <div class="logo">Pokémon<span>Calcio Manager</span></div>
+    <div class="parade">${parade.map(id => spriteURL(id) ? `<img src="${spriteURL(id)}" alt="" style="image-rendering:pixelated">` : '').join('')}</div>
+    <p class="mut" style="margin:0;max-width:60ch">Nove campionati regionali, tre divisioni ciascuno, 270 club. Coppe nazionali, Lega dei Campioni, Coppa delle Regioni e la Coppa dei Tipi fra nazionali. Prendi una panchina e porta la tua squadra in cima.</p>
+    <div class="menu">
+      <button class="btn pri" data-act="newCareer">Nuova carriera<small>Modalità manageriale</small></button>
+      <button class="btn" data-act="goDraft">Draft<small>Indovina il ruolo di ogni Pokémon</small></button>
+      <label class="btn">Importa file<small>Salvataggio esportato</small><input type="file" accept=".json,.txt,application/json" data-ch="importFile" hidden></label>
+    </div>
+    <div><h3 style="margin-bottom:8px">Carriere salvate</h3><div class="saves" id="saves"><p class="mut">Cerco i salvataggi…</p></div></div>
+  </div></div>`;
+}
+async function fillSaves() {
+  const el = document.getElementById('saves'); if (!el) return;
+  try {
+    const l = await store.list();
+    el.innerHTML = l.length ? l.map(s => `<div class="save"><span class="sw" style="background:${esc(s.c1)}"></span><div style="flex:1"><b>${esc(s.team)}</b><div class="mut" style="font-size:13px">${esc(s.name)} · stagione ${s.season} · ${new Date(s.at).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })}</div></div><button class="btn sm pri" data-act="loadSave" data-slot="${esc(s.slot)}">Carica</button><button class="btn sm danger" data-act="delSave" data-slot="${esc(s.slot)}" aria-label="Elimina">✕</button></div>`).join('') : '<p class="mut">Nessuna carriera salvata in questo browser.</p>';
+  } catch { el.innerHTML = '<p class="mut">Questo browser non consente di salvare: potrai comunque esportare la carriera dalle impostazioni.</p>'; }
+}
+A.newCareer = () => { G.wiz = { step: 1, name: 'Allenatore', reg: 'Galar', div: 2, team: null, seed: Math.floor(Math.random() * 1e9) }; G.scr = 'wizard'; render(); };
+A.goDraft = () => { G.scr = 'draft'; G.draft = null; render(); };
+A.toTitle = () => { stopLive(); G.scr = 'title'; G.W = null; location.hash = ''; render(); };
+A.loadSave = async el => {
+  try { const W = await store.load(el.dataset.slot); if (!W) return toast('Salvataggio non trovato'); G.W = W; G.slot = el.dataset.slot; G.scr = 'game'; G.view = 'home'; render(); }
+  catch (e) { toast('Impossibile caricare: ' + e.message); }
+};
+A.delSave = el => {
+  modal(`<h3>Eliminare questa carriera?</h3><p class="mut">Il salvataggio verrà cancellato da questo browser.</p><div class="row"><button class="btn danger" data-act="delSaveOk" data-slot="${esc(el.dataset.slot)}">Elimina</button><button class="btn" data-act="close">Annulla</button></div>`);
+};
+A.delSaveOk = async el => { await store.remove(el.dataset.slot).catch(() => { }); closeModal(); render(); };
+A.importFile = async el => {
+  const f = el.files && el.files[0]; if (!f) return;
+  try { G.W = store.unpack(await f.text()); G.slot = 'c' + Date.now(); G.scr = 'game'; G.view = 'home'; await autosave(); render(); toast('Carriera importata'); }
+  catch (e) { toast('File non valido'); }
+};
+
+// ---------- nuova carriera in tre passi ----------
+let preview = null;
+function wizardView() {
+  const z = G.wiz;
+  if (!preview || preview.seed !== z.seed) { seed(z.seed); preview = makeWorld(z.seed); preview.seed = z.seed; }
+  const W = preview;
+  const steps = ['Allenatore', 'Club', 'Conferma'];
+  const head = `<div class="row" style="gap:6px">${steps.map((s, i) => `<span class="tag" style="${z.step === i + 1 ? 'background:var(--acc);color:#111' : ''}">${i + 1}. ${s}</span>`).join('')}</div>`;
+  let body = '';
+  if (z.step === 1) body = `<h2>Chi sei?</h2>
+    <label class="f">Nome dell'allenatore<input type="text" maxlength="28" value="${esc(z.name)}" data-ch="wizName"></label>
+    <p class="mut">Il mondo di gioco viene generato da un seme: stesso seme, stessi club e stessi giocatori.</p>
+    <div class="row"><label class="f">Seme del mondo<input type="number" value="${z.seed}" data-ch="wizSeed"></label><button class="btn" data-act="wizReseed" style="align-self:end">Nuovo mondo</button></div>
+    <div class="row"><button class="btn pri" data-act="wizNext">Avanti</button><button class="btn ghost" data-act="toTitle">Indietro</button></div>`;
+  if (z.step === 2) {
+    const ids = W.regions[z.reg].divs[z.div];
+    const rows = ids.map(id => W.teams[id]).sort((a, b) => teamOvr(W, b) - teamOvr(W, a));
+    body = `<h2>Scegli la tua squadra</h2>
+      <div class="row">${REGIONS.map(r => `<button class="btn sm ${r === z.reg ? 'pri' : ''}" data-act="wizReg" data-r="${r}">${r}</button>`).join('')}</div>
+      <div class="row">${DIV_NAME.map((d, i) => `<button class="btn sm ${i === z.div ? 'pri' : ''}" data-act="wizDiv" data-d="${i}">${d}</button>`).join('')}</div>
+      <div class="grid g3">${rows.map((t, i) => `<button class="card" data-act="wizTeam" data-id="${t.id}" style="text-align:left;cursor:pointer;${z.team === t.id ? 'border-color:var(--acc);background:#1d1a08' : ''}">
+        <div class="row">${crest(t, 40)}<div><h3>${esc(t.n)}</h3><span class="mut">${esc(t.city)} · stadio da ${t.stad.toLocaleString('it-IT')}</span></div></div>
+        <div class="row sp" style="margin-top:8px"><span>Forza <b class="num">${teamOvr(W, t)}</b> · ${i + 1}ª</span><span>Budget <b>${money(t.bal)}</b></span></div>
+        <div class="row" style="margin-top:6px;gap:2px">${t.xi.slice(0, 11).map(id => sprite(W.players[id].sp)).join('')}</div></button>`).join('')}</div>
+      <div class="row"><button class="btn pri" data-act="wizNext" ${z.team == null ? 'disabled' : ''}>Avanti</button><button class="btn ghost" data-act="wizBack">Indietro</button></div>`;
+  }
+  if (z.step === 3) {
+    const t = W.teams[z.team];
+    const rank = W.regions[t.reg].divs[t.div].slice().sort((a, b) => teamOvr(W, W.teams[b]) - teamOvr(W, W.teams[a])).indexOf(t.id) + 1;
+    body = `<h2>Pronto per la firma</h2>
+      <div class="card row">${crest(t, 64)}<div><h2>${esc(t.n)}</h2><p class="mut" style="margin:4px 0">${DIV_NAME[t.div]} di ${t.reg} · forza ${teamOvr(W, t)} (${rank}ª del girone) · budget ${money(t.bal)}</p><p style="margin:0">Allenatore: <b>${esc(z.name)}</b></p></div></div>
+      <p class="mut">Ogni stagione: 18 giornate di campionato, la coppa nazionale per i club di prima divisione e le migliori sei della seconda, le coppe internazionali per chi si qualifica e, a fine stagione, la Coppa dei Tipi fra nazionali.</p>
+      <div class="row"><button class="btn pri" data-act="wizGo">Inizia la carriera</button><button class="btn ghost" data-act="wizBack">Indietro</button></div>`;
+  }
+  return `<div class="main" style="max-width:1100px;margin:auto">${head}${body}</div>`;
+}
+A.wizName = el => { G.wiz.name = el.value.trim() || 'Allenatore'; };
+A.wizSeed = el => { G.wiz.seed = Math.abs(parseInt(el.value) || 1); G.wiz.team = null; render(); };
+A.wizReseed = () => { G.wiz.seed = Math.floor(Math.random() * 1e9); G.wiz.team = null; render(); };
+A.wizNext = () => { G.wiz.step++; render(); };
+A.wizBack = () => { G.wiz.step--; render(); };
+A.wizReg = el => { G.wiz.reg = el.dataset.r; G.wiz.team = null; render(); };
+A.wizDiv = el => { G.wiz.div = +el.dataset.d; G.wiz.team = null; render(); };
+A.wizTeam = el => { G.wiz.team = +el.dataset.id; render(); };
+A.wizGo = async () => {
+  const W = preview; preview = null;
+  startCareer(W, { name: G.wiz.name, team: G.wiz.team });
+  G.W = W; G.slot = 'c' + Date.now(); G.scr = 'game'; G.view = 'inbox'; G.arg = null;
+  await autosave(); render();
+};
+
+// ---------- guscio del gioco ----------
+function shellView() {
+  const W = G.W, u = userTeam(W);
+  if (G.view === 'live' && G.live) return liveView(G);
+  const s = slotCode(W);
+  const when = W.phase === 'end' ? 'Fine stagione' : slotLabel(s);
+  const nav = NAV.filter(n => !n.need || u).map(n => n.sep ? '<div class="sep"></div>' : `<a href="#${n.v}" data-act="nav" data-v="${n.v}" class="${G.view === n.v ? 'on' : ''}">${n.l}${n.v === 'inbox' && unreadCount(W) ? `<span class="n">${unreadCount(W)}</span>` : ''}</a>`).join('');
+  const fn = SCREENS[G.view] || SCREENS.home;
+  let body;
+  try { body = fn(G); } catch (e) { console.error(e); body = `<div class="card"><h3>Qualcosa è andato storto</h3><p class="mut">${esc(e.message)}</p></div>`; }
+  return `<div class="shell">
+    <header class="top">
+      <div class="club">${u ? crest(u, 34) : ''}<div><b>${u ? esc(u.n) : 'Senza squadra'}</b><div class="mut" style="font-size:13px">${esc(W.user.name)}${u ? ` · ${DIV_NAME[u.div]} di ${u.reg} · ${money(u.bal)}` : ''}</div></div></div>
+      <div class="when">Stagione ${W.season}<b>${esc(when)}</b>${windowOpen(W) && W.phase !== 'end' ? '<span class="acc">Mercato aperto</span>' : ''}</div>
+      <button class="btn pri cont" data-act="cont">${W.phase === 'end' ? 'Nuova stagione' : 'Continua ▸'}</button>
+    </header>
+    <nav class="side">${nav}</nav>
+    <main class="main">${body}</main></div>`;
+}
+A.nav = (el, e) => { e && e.preventDefault(); G.view = el.dataset.v; G.arg = el.dataset.arg ?? null; render(); };
+
+export async function autosave() {
+  if (!G.W) return;
+  try { await store.save(G.slot || 'auto', G.W); } catch { /* browser senza salvataggi */ }
+}
+A.save = async () => { await autosave(); toast('Carriera salvata'); };
+
+// ---------- continua ----------
+let busy = false;
+A.cont = async () => {
+  if (busy) return; busy = true;
+  try {
+    const W = G.W;
+    if (W.phase === 'end') { newSeason(W); G.view = 'inbox'; await autosave(); render(); return; }
+    const pend = W.inbox.filter(m => m.act && !m.done && m.k === 'sponsor');
+    if (pend.length && W.week === 0 && !G._warned) { G._warned = 1; G.view = 'inbox'; render(); toast('Prima scegli uno sponsor (oppure premi di nuovo Continua)'); return; }
+    const P = prepareSlot(W);
+    if (P.userFx) { preMatch(P); return; }
+    finishWeek(runSlot(W));
+  } finally { busy = false; }
+};
+function preMatch(P) {
+  const W = G.W, f = P.userFx, me = W.user.team, H = team(W, f.h), Aw = team(W, f.a);
+  const opp = f.h === me ? Aw : H;
+  const out = userTeam(W).pl.map(id => W.players[id]).filter(p => p.inj || p.ban);
+  modal(`<h4>${esc(W.comps[f.c].n)} · ${esc(slotLabel(P.slot))}</h4>
+    <div class="board"><div class="tm">${crest(H, 40)}${esc(H.n)}</div><div class="sc mut" style="font-size:28px">VS</div><div class="tm r">${esc(Aw.n)}${crest(Aw, 40)}</div></div>
+    <div class="row sp"><span>Forza: <b class="num">${teamOvr(W, H)}</b> contro <b class="num">${teamOvr(W, Aw)}</b></span><span class="mut">Meteo: ${esc(f.weather)}${f.neutral ? ' · campo neutro' : ''}</span></div>
+    <p class="mut" style="margin:0">${esc(opp.n)} gioca con il ${esc(opp.tac.f)} (${esc(opp.tac.style || 'equilibrato')}).${out.length ? ` Indisponibili da noi: ${out.map(p => esc(SPECIES[p.sp].n)).join(', ')}.` : ''}</p>
+    <div class="row"><button class="btn pri" data-act="playLive">Gioca in diretta</button><button class="btn" data-act="playSim">Simula</button><button class="btn ghost" data-act="preTactics">Rivedi la formazione</button></div>`);
+  G._P = P;
+}
+A.playLive = () => { closeModal(); startLive(G, G._P); render(); };
+A.playSim = () => { closeModal(); finishWeek(runSlot(G.W)); };
+A.preTactics = () => { closeModal(); G.view = 'tattiche'; render(); };
+export function stopLive() { if (G.live && G.live.timer) clearInterval(G.live.timer); G.live = null; }
+A.stopLive = stopLive;
+
+export async function finishWeek(R) {
+  const W = G.W;
+  const me = W.user.team ?? W.user.hist.at(-1)?.team;
+  const mine = R && R.results.find(x => x.f.h === me || x.f.a === me);
+  if (W.phase === 'end') G.view = 'fine';
+  else if (G.view === 'live') G.view = 'home';
+  await autosave();
+  render();
+  if (mine && G.view !== 'fine') resultModal(mine, R);
+}
+A.finishWeek = finishWeek;
+function resultModal({ f, r }, R) {
+  const W = G.W, H = team(W, f.h), Aw = team(W, f.a);
+  const sc = side => r.goals.filter(g => g.side === side).map(g => `${esc(SPECIES[W.players[g.id]?.sp]?.n || '?')} ${g.m}'`).join(', ');
+  const same = R.results.filter(x => x.f.c === f.c && x !== R.results.find(y => y.f === f)).slice(0, 12);
+  modal(`<h4>${esc(W.comps[f.c]?.n || '')}</h4>
+    <div class="board"><div class="tm">${crest(H, 40)}${esc(H.n)}</div><div class="sc">${r.hg}-${r.ag}</div><div class="tm r">${esc(Aw.n)}${crest(Aw, 40)}</div></div>
+    ${r.pen ? `<p class="acc" style="margin:0;text-align:center">Rigori ${r.pen[0]}-${r.pen[1]}</p>` : ''}
+    <div class="row sp mut" style="font-size:14px"><span>${sc(0)}</span><span>${sc(1)}</span></div>
+    ${r.motm && W.players[r.motm] ? `<p style="margin:0">Migliore in campo: <b>${esc(SPECIES[W.players[r.motm].sp].n)}</b> (${r.rt[r.motm]})</p>` : ''}
+    ${same.length ? `<h4>Altri risultati</h4><div class="tw"><table><tbody>${same.map(({ f, r }) => `<tr><td class="r">${esc(tName(W, f.h))}</td><td class="c num"><b>${r.hg}-${r.ag}</b>${r.pen ? ` <span class="mut">(${r.pen[0]}-${r.pen[1]} rig.)</span>` : ''}</td><td>${esc(tName(W, f.a))}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    <div class="row"><button class="btn pri" data-act="close">Chiudi</button></div>`);
+}
+
+// ---------- eventi ----------
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const f = A[el.dataset.act]; if (!f) return;
+  if (el.tagName === 'A') e.preventDefault();
+  f(el, e);
+});
+document.addEventListener('change', e => { const el = e.target.closest('[data-ch]'); if (el && A[el.dataset.ch]) A[el.dataset.ch](el, e); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+A.close = () => closeModal();
+window.addEventListener('hashchange', () => {
+  const h = location.hash.slice(1);
+  if (G.scr === 'game' && h && SCREENS[h] && h !== G.view) { G.view = h; render(); }
+});
+boot().catch(e => { root.innerHTML = `<div class="loading">Errore di caricamento: ${esc(e.message)}</div>`; });
