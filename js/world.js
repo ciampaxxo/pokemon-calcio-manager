@@ -358,12 +358,16 @@ export { TYPES };
 export function weakestLast(W, reg) {
   return W.regions[reg].divs[DIVS - 1].map(id => W.teams[id]).sort((a, b) => teamOvr(W, a) - teamOvr(W, b))[0];
 }
-// un giocatore non scende troppo di livello: rifiuta un club la cui formazione vale molto meno di lui
-// (a fine carriera è più disponibile)
-export const levelGap = p => 12 + Math.max(0, p.age - 29) * 3;
-export function levelBlock(W, t, p) {
-  return ovr(p) - teamOvr(W, t) > levelGap(p) ? `${SPECIES[p.sp].n} punta a una squadra di livello più alto.` : null;
+// scendere di livello costa: un giocatore molto più forte della formazione che lo vuole chiede uno stipendio
+// più alto, tanto più alto quanto più è ampio il divario (a fine carriera è più disponibile).
+// Con l'ingaggio giusto accetta anche una squadra più scarsa.
+export const levelGap = p => 6 + Math.max(0, p.age - 29) * 3;
+export function levelPremium(W, t, p) {
+  const gap = ovr(p) - teamOvr(W, t) - levelGap(p);
+  return gap > 0 ? Math.round((1 + gap * .08) * 100) / 100 : 1;
 }
+// i club del computer non pagano sovrapprezzi alti: oltre questo limite il giocatore resta fuori portata
+export const AI_PREMIUM_MAX = 1.5;
 export function foundClub(W, o) {
   const t = weakestLast(W, o.reg), old = t.n;
   for (const id of t.pl.concat(t.yth || [])) { const p = W.players[id]; if (!p) continue; p.team = -1; p.yt = 0; p.sh = 0; p.con = { w: askWage(p, 20), y: 1 }; W.fa.push(id); }

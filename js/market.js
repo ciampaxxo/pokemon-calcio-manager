@@ -4,7 +4,7 @@
 // Ogni club rispetta un minimo di giocatori per reparto; la dirigenza dell'utente fissa un budget per
 // il mercato e uno per gli stipendi.
 import { SPECIES, ROLES, ROLE_LINE } from './data.js';
-import { ovr, natRole, value, askWage, joinBlock, levelBlock, legCount, LEG_MAX, SQUAD_MIN, SQUAD_MAX, SQUAD, teamOvr } from './world.js';
+import { ovr, natRole, value, askWage, joinBlock, levelPremium, AI_PREMIUM_MAX, legCount, LEG_MAX, SQUAD_MIN, SQUAD_MAX, SQUAD, teamOvr } from './world.js';
 import { rnd, ri, pick, clamp, shuffle } from './rng.js';
 import { ticketMult, merchYear } from './facilities.js';
 import { TV, TICKET, moveTo, sellerMin, evaluateBid, wageAsk, news, msg, userTeam, money } from './season.js';
@@ -147,7 +147,7 @@ function tryBuy(W, t, listed, idx, up = false) {
     if (p.team >= 0 && isUser(W, W.teams[p.team])) continue;
     const o = ovr(p); if (o < need.min) continue;
     if (joinBlock(W, t, p) && !(t.pl.length >= SQUAD_MAX)) continue;
-    if (levelBlock(W, t, p)) continue;
+    if (levelPremium(W, t, p) > AI_PREMIUM_MAX) continue;
     if (SPECIES[p.sp].leg && legCount(W, t) >= LEG_MAX) continue;
     const from = p.team >= 0 ? W.teams[p.team] : null;
     if (from && !canLose(W, from, p)) continue;

@@ -1,6 +1,6 @@
 // Avanzamento della carriera: slot di gioco, effetti settimanali, finanze, dirigenza, mercato, fine stagione.
 import { REGIONS, homeOf, SPECIES, REGION_WEATHER, ATTR, ROLES } from './data.js';
-import { bestFormation, recount, legendaries, rebornAsYouth, isUnique, joinBlock, levelBlock, legCount, SQUAD_MAX, SQUAD_MIN, LEG_MAX, DIVS, DIV_NAME, available, slotsOf, autoPick, teamOvr, ovr, ovrAt, natRole, value, askWage, makeYouth, makePlayer, pickSpecies, newStats, trSum, personName, attrs } from './world.js';
+import { bestFormation, recount, legendaries, rebornAsYouth, isUnique, joinBlock, levelPremium, AI_PREMIUM_MAX, legCount, SQUAD_MAX, SQUAD_MIN, LEG_MAX, DIVS, DIV_NAME, available, slotsOf, autoPick, teamOvr, ovr, ovrAt, natRole, value, askWage, makeYouth, makePlayer, pickSpecies, newStats, trSum, personName, attrs } from './world.js';
 import { Match, shootout, pname } from './engine.js';
 import { buildCalendar, setupComps, computeQual, fixturesFor, record, needsShootout, afterSlot, setupTypeCup, team, leagueId, cupId, CL, EL, TC, COMP_NAME, sortTable, compWinner, compRunnerUp, windowOpen, slotLabel, playoffId } from './comps.js';
 import { rnd, ri, pick, chance, clamp, shuffle, gauss } from './rng.js';
@@ -91,6 +91,8 @@ export function newSeason(W, first) {
     t.sponsor = Math.round(SPONSOR[t.div] * (.7 + t.rep / 120) * 10) / 10;
     autoPick(W, t, t.mgr && t.mgr.user);
   }
+  if (!first) checkPromises(W);
+  W.negs = {};
   for (const p of Object.values(W.players)) { p.st = newStats(); p.ycAcc = 0; }
   // numeri di maglia
   for (const t of W.teams) assignNumbers(W, t);
@@ -188,7 +190,7 @@ export function fillSquad(W, t, min) {
   }
   while (t.pl.length < min && W.fa.length) {
     const need = ROLES.map(r => [r, t.pl.filter(id => natRole(W.players[id]) === r).length]).sort((a, b) => a[1] - b[1])[0][0];
-    const c = W.fa.map(id => W.players[id]).filter(p => p && !p.inj && !joinBlock(W, t, p) && !levelBlock(W, t, p) && natRole(p) === need && wageAsk(W, p, t) < Math.max(.2, t.bal * .02)).sort((a, b) => ovr(b) - ovr(a))[0]
+    const c = W.fa.map(id => W.players[id]).filter(p => p && !p.inj && !joinBlock(W, t, p) && levelPremium(W, t, p) <= 1 && natRole(p) === need && wageAsk(W, p, t) < Math.max(.2, t.bal * .02)).sort((a, b) => ovr(b) - ovr(a))[0]
       || W.fa.map(id => W.players[id]).filter(p => p && !p.inj && !joinBlock(W, t, p)).sort((a, b) => wageAsk(W, a, t) - wageAsk(W, b, t))[0];
     if (!c) break;
     moveTo(W, c, t, 0, wageAsk(W, c, t), 1); got.push(c);
@@ -502,6 +504,21 @@ function weeklyMessages(W, slot) {
   }
 }
 
+// promesse fatte alla firma: chi si aspettava di giocare e non ha giocato è scontento
+function checkPromises(W) {
+  const u = userTeam(W); if (!u) return;
+  const ps = u.pl.map(id => W.players[id]).filter(Boolean);
+  const top = Math.max(1, ...ps.map(p => p.st.ap));
+  for (const p of ps) {
+    if (!p.prom) continue;
+    const r = p.prom.r, sh = p.st.ap / top, broken = r === 'tit' ? sh < .5 : r === 'rot' ? sh < .25 : false;
+    if (broken && !p.inj) {
+      p.mor = clamp(p.mor - 30, 10, 100);
+      msg(W, 'squad', `${pname(W, p.id)} è deluso`, `Alla firma ti eri impegnato a dargli un ruolo da ${ROLE_PROM[r].n.toLowerCase()}, ma ha giocato ${p.st.ap} partite su ${top}. Il morale è crollato.`);
+    }
+    delete p.prom;
+  }
+}
 // ---------- mercato ----------
 export function sellerMin(W, p, buyer) {
   const t = W.teams[p.team]; if (!t) return value(p) * .8;
@@ -517,29 +534,42 @@ export function evaluateBid(W, buyer, p, fee) {
   if (t.pl.length <= SQUAD_MIN) return { res: 'no', why: `${t.n} non può privarsi di altri giocatori.` };
   const blk = joinBlock(W, buyer, p); if (blk) return { res: 'no', why: blk };
   const top3 = t.pl.map(id => W.players[id]).sort((a, b) => ovr(b) - ovr(a)).slice(0, 3);
-  if (top3.includes(p) && buyer.rep < t.rep - 12) return { res: 'no', why: `${t.n} non cede uno dei suoi migliori a un club meno prestigioso.` };
-  const min = sellerMin(W, p, buyer);
+  // cedere uno dei migliori a un club meno prestigioso si fa solo a peso d'oro
+  const star = top3.includes(p) && buyer.rep < t.rep - 12;
+  const min = Math.round(sellerMin(W, p, buyer) * (star ? 1.5 : 1) * 10) / 10;
   if (fee >= min) return { res: 'ok', ask: min };
-  if (fee >= min * .75) return { res: 'counter', ask: Math.round(min * 1.05 * 10) / 10, why: `${t.n} chiede ${money(Math.round(min * 1.05 * 10) / 10)}.` };
-  return { res: 'no', why: `${t.n} considera l'offerta troppo bassa.` };
+  const ask = Math.round(min * 1.05 * 10) / 10;
+  if (fee >= min * .75) return { res: 'counter', ask, why: `${t.n} chiede ${money(ask)}.` };
+  return { res: 'no', ask, low: fee < min * .4, why: `${t.n} considera l'offerta troppo bassa${star ? ': è uno dei suoi migliori' : ''}. Per trattare chiede ${money(ask)}.` };
 }
 export function wageAsk(W, p, buyer) {
   const cur = W.teams[p.team];
   let ask = askWage(p, buyer.rep);
   if (cur && cur.rep > buyer.rep) ask *= 1 + (cur.rep - buyer.rep) / 100;
-  // uno svincolato giovane sa di poter scegliere: senza costo del cartellino, chiede uno stipendio alto
-  if (!cur) ask *= faWageMult(p);
+  // scendere di livello si paga
+  ask *= levelPremium(W, buyer, p);
   return Math.round(ask * 100) / 100;
 }
-export const faWageMult = p => p.age <= 23 ? 1.9 : p.age <= 26 ? 1.6 : p.age <= 29 ? 1.3 : 1;
-export function evaluateContract(W, p, buyer, wage, years) {
-  const blk = joinBlock(W, buyer, p) || (p.team !== buyer.id ? levelBlock(W, buyer, p) : null); if (blk) return { ok: false, why: blk };
-  const need = ovr(p) - 30;
-  if (buyer.rep < need - 28) return { ok: false, why: `${pname(W, p.id)} non è interessato a giocare per ${buyer.n}.` };
-  const ask = wageAsk(W, p, buyer);
+// promessa sul ruolo in squadra: un posto da titolare vale uno sconto, la panchina va pagata
+export const ROLE_PROM = { tit: { n: 'Titolare', f: .9 }, rot: { n: 'Rotazione', f: 1 }, ris: { n: 'Riserva', f: 1.15 } };
+export const PATIENCE = 3;
+// stato della trattativa (club e giocatore), vale per la settimana in corso
+export function negState(W, p) {
+  const n = (W.negs ||= {})[p.id];
+  if (n && n.w === W.week && n.s === W.season) return n;
+  return (W.negs[p.id] = { c: 0, k: 0, w: W.week, s: W.season, fee: null });
+}
+// il giocatore decide guardando il livello della squadra e quanto gli offri (ingaggio + premio alla firma spalmato sugli anni)
+export function evaluateContract(W, p, buyer, wage, years, o = {}) {
+  const blk = joinBlock(W, buyer, p); if (blk) return { ok: false, why: blk };
   const yf = p.age >= 30 ? (years >= 3 ? 1 : 1.08) : (years >= 4 ? 1.05 : 1);
-  if (wage >= ask * .95 * yf) return { ok: true };
-  return { ok: false, ask: Math.round(ask * yf * 100) / 100, why: `Chiede almeno ${money(Math.round(ask * yf * 100) / 100)} l'anno.` };
+  const need = Math.round(wageAsk(W, p, buyer) * (ROLE_PROM[o.role]?.f || 1) * yf * 100) / 100;
+  const eff = wage + (o.bonus || 0) / Math.max(1, years);
+  if (eff >= need * .95) return { ok: true };
+  const prem = levelPremium(W, buyer, p);
+  let why = `Chiede almeno ${money(need)} l'anno${o.bonus ? ' (premio alla firma compreso)' : ''}.`;
+  if (prem > 1.04) why += ` Per giocare in una squadra del livello di ${buyer.n} vuole un ingaggio più alto del normale (+${Math.round((prem - 1) * 100)}%).`;
+  return { ok: false, ask: need, why };
 }
 export function moveTo(W, p, to, fee, wage, years) {
   const from = p.team >= 0 ? W.teams[p.team] : null;
@@ -566,7 +596,8 @@ export function release(W, p) {
 }
 export function renew(W, p, wage, years) {
   const t = W.teams[p.team];
-  const ask = Math.round(askWage(p, t.rep) * (p.mor < 45 ? 1.25 : 1) * 100) / 100;
+  // chi è cresciuto più della squadra chiede di più per restare
+  const ask = Math.round(askWage(p, t.rep) * (p.mor < 45 ? 1.25 : 1) * levelPremium(W, t, p) * 100) / 100;
   if (p.mor < 25) return { ok: false, why: `${pname(W, p.id)} è scontento e non vuole rinnovare.` };
   if (wage < ask * .95) return { ok: false, ask, why: `Chiede almeno ${money(ask)} l'anno.` };
   p.con = { w: wage, y: years }; p.mor = clamp(p.mor + 8, 10, 100);
@@ -578,7 +609,7 @@ function freeAgentMarket(W) {
     if (t.mgr && t.mgr.user) continue;
     while (t.pl.length < SQUAD_START && W.fa.length) {
       // i migliori fra chi accetta il livello della squadra (i più forti aspettano un club all'altezza)
-      const c = W.fa.map(id => W.players[id]).filter(p => p && !p.inj && !joinBlock(W, t, p) && !levelBlock(W, t, p)).sort((a, b) => ovr(b) - ovr(a)).slice(0, 30);
+      const c = W.fa.map(id => W.players[id]).filter(p => p && !p.inj && !joinBlock(W, t, p) && levelPremium(W, t, p) <= AI_PREMIUM_MAX).sort((a, b) => ovr(b) - ovr(a)).slice(0, 30);
       if (!c.length) { const any = W.fa.map(id => W.players[id]).filter(p => p && !p.inj && !joinBlock(W, t, p)).sort((a, b) => ovr(a) - ovr(b))[0]; if (!any) break; c.push(any); }
       const p = pick(c);
       moveTo(W, p, t, 0, wageAsk(W, p, t), ri(1, 2));
@@ -596,8 +627,17 @@ function incomingBids(W) {
     const b = pick(buyers);
     const fee = Math.round(Math.min(p.list * (0.85 + rnd() * .25), b.bal * .5) * 10) / 10;
     if (fee < value(p) * .5) continue;
-    msg(W, 'offer', `Offerta per ${pname(W, id)}`, `${b.n} offre ${money(fee)} per ${pname(W, id)} (prezzo richiesto ${money(p.list)}).`, [{ l: 'Accetta', a: 'acceptBid', d: { p: id, t: b.id, fee } }, { l: 'Rifiuta', a: 'dismiss' }]);
+    // quanto il club è disposto ad arrivare se rilanci
+    const m = Math.round(Math.max(fee, Math.min(p.list * 1.15, b.bal * .5) * (.85 + rnd() * .25)) * 10) / 10;
+    const up = Math.round(fee * 1.15 * 10) / 10;
+    msg(W, 'offer', `Offerta per ${pname(W, id)}`, `${b.n} offre ${money(fee)} per ${pname(W, id)} (prezzo richiesto ${money(p.list)}).`, [{ l: 'Accetta', a: 'acceptBid', d: { p: id, t: b.id, fee } }, { l: `Rilancia a ${money(up)}`, a: 'counterBid', d: { p: id, t: b.id, fee: up, m } }, { l: 'Rifiuta', a: 'dismiss' }]);
   }
+}
+// rilancio sull'offerta ricevuta: il club accetta se resta sotto il suo tetto, altrimenti si ritira
+export function counterBid(W, d) {
+  const b = W.teams[d.t];
+  if (d.fee > d.m) return `${b.n} non alza l'offerta e si ritira dalla trattativa.`;
+  return acceptBid(W, d);
 }
 export function acceptBid(W, d) {
   const p = W.players[d.p], b = W.teams[d.t];
@@ -760,8 +800,6 @@ export function endSeason(W) {
       if (wk.length) msg(W, 'youth', `Un possibile fenomeno: ${wk.map(p => pname(W, p.id)).join(', ')}`, `Il responsabile delle giovanili è entusiasta: ${wk.map(p => `${pname(W, p.id)} (${p.age} anni, potenziale ${p.pot >= 13 ? 'eccezionale' : 'altissimo'})`).join(', ')}. Fallo crescere con pazienza.`);
     }
   }
-  // svincolati: chi resta senza squadra dai 29 anni in su perde condizione e qualità, sempre di più con l'età
-  for (const id of W.fa) { const p = W.players[id]; if (!p || p.age < 29) continue; for (let k = 0; k < 2 + (p.age - 29); k++) p.tr[ri(0, ATTR.length - 1)]--; }
   // svincolati: tolti i più vecchi, aggiunti nuovi
   const FA_MIN = W.teams.length * 2, FA_MAX = W.teams.length * 3.5;
   W.fa = W.fa.filter(id => { const p = W.players[id]; if (!p || p.age > 35) { if (p) retirePlayer(W, p); return false; } return true; });
@@ -770,7 +808,7 @@ export function endSeason(W) {
   // a chi resta con la rosa corta
   for (const t of W.teams) if (!(t.mgr && t.mgr.user)) while (t.pl.length < SQUAD_START && W.fa.length) {
     const ok = W.fa.map(id => W.players[id]).filter(p => p && !joinBlock(W, t, p));
-    const fit = ok.filter(p => !levelBlock(W, t, p));
+    const fit = ok.filter(p => levelPremium(W, t, p) <= AI_PREMIUM_MAX);
     const c = (fit.length ? fit : ok).sort((a, b) => fit.length ? ovr(b) - ovr(a) : ovr(a) - ovr(b)).slice(0, 20);
     if (!c.length) break;
     const p = pick(c); moveTo(W, p, t, 0, wageAsk(W, p, t), ri(1, 3));

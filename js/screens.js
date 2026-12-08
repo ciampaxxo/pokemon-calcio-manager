@@ -3,7 +3,7 @@ import { SPECIES, REGIONS, ROLES, ROLE_NAME, ATTR, ATTR_NAME, FORMATIONS, TYPES,
 import { DIV_NAME, DIVS, SQUAD_MAX, SQUAD_MIN, isUnique, joinBlock, ovr, ovrAt, natRole, value, attrs, teamOvr, autoPick, slotsOf, available, trSum } from './world.js';
 import { STYLES, DIALS, traitsOf, TRAITS } from './engine.js';
 import { team, leagueId, cupId, playoffId, CL, EL, TC, sortTable, fixturesFor, slotLabel, windowOpen, compWinner } from './comps.js';
-import { userTeam, slotCode, FOCUS, INTENSITY, STAFF_ROLES, makeStaff, evaluateBid, evaluateContract, wageAsk, moveTo, release, renew, acceptBid, takeJob, applyJob, msg, news, sellerMin, fixXI, assignNumbers, TV, sack, PRIZE_POS, CUP_PRIZE, CUP_RUNNER, EURO_PRIZE, EURO_RUNNER, BOARD, PROMO_BONUS, boardGrant, courseCost, courseWeeks } from './season.js';
+import { userTeam, slotCode, FOCUS, INTENSITY, STAFF_ROLES, makeStaff, evaluateBid, evaluateContract, wageAsk, negState, ROLE_PROM, PATIENCE, counterBid, moveTo, release, renew, acceptBid, takeJob, applyJob, msg, news, sellerMin, fixXI, assignNumbers, TV, sack, PRIZE_POS, CUP_PRIZE, CUP_RUNNER, EURO_PRIZE, EURO_RUNNER, BOARD, PROMO_BONUS, boardGrant, courseCost, courseWeeks } from './season.js';
 import { esc, kit, sprite, types, typeTag, ovrBox, ovrShown, potShown, money, stars, crest, tLink, tName, know, roleTag, status, bar, fitCol, modal, closeModal, toast, pName, spName } from './ui.js';
 import { pack } from './store.js';
 import { evaluateLoan, loanMove, acceptLoan, budgetCheck, shiftBudget, wageBill, incomeYear, canLose, logTx, transfer } from './market.js';
@@ -81,6 +81,7 @@ A.mail = el => {
   if (a.a === 'sponsor') { Wd.user.sponsor = a.d; out = `Accordo firmato con ${a.d.n}.`; news(Wd, 'mine', `${userTeam(Wd).n} firma con lo sponsor ${a.d.n}.`); }
   if (a.a === 'takeJob') { takeJob(Wd, a.d.team); out = `Sei il nuovo allenatore di ${Wd.teams[a.d.team].n}!`; }
   if (a.a === 'acceptBid') out = acceptBid(Wd, a.d);
+  if (a.a === 'counterBid') out = counterBid(Wd, a.d);
   if (a.a === 'acceptLoan') out = acceptLoan(Wd, a.d);
   if (a.a === 'dismiss') out = 'Fatto.';
   m.done = true;
@@ -135,10 +136,11 @@ export function openPlayer(id, note = '') {
   } else if (u && !t?.nat) {
     const open = windowOpen(Wd);
     const neg = G().neg && G().neg.id === p.id ? G().neg : null;
+    const ns = open ? negState(Wd, p) : null;
     actions = `<div class="card"><h3>${p.team >= 0 ? 'Trattativa' : 'Svincolato'}</h3>${!open ? '<p class="mut">La finestra di mercato è chiusa: riapre in precampionato e a metà stagione (giornate 9-11).</p>' :
-      neg && neg.stage === 'contract' || p.team < 0 ? contractForm(Wd, p, u, neg) : `<div class="row"><label class="f">Offerta al club (M)<input type="number" step="0.1" min="0" id="bf" value="${(neg?.ask || value(p)).toFixed(1)}"></label><button class="btn pri" data-act="bid" data-id="${p.id}" style="align-self:end">Fai l'offerta</button></div><p class="mut" style="margin:6px 0 0">Valore stimato ${money(value(p))} · budget mercato ${money(Wd.user.tb ?? u.bal)} · cassa ${money(u.bal)}</p>
+      ns.fee != null || p.team < 0 ? contractForm(Wd, p, u, ns) : ns.c >= PATIENCE ? `<p>${esc(t.n)} ha interrotto la trattativa: riprova la settimana prossima.</p>` : `<div class="row"><label class="f">Offerta al club (M)<input type="number" step="0.1" min="0" id="bf" value="${(ns.ask || value(p)).toFixed(1)}"></label><button class="btn pri" data-act="bid" data-id="${p.id}" style="align-self:end">Fai l'offerta</button>${ns.ask ? `<button class="btn" data-act="bidAsk" data-id="${p.id}" style="align-self:end">Accetta la richiesta (${money(ns.ask)})</button>` : ''}</div><p class="mut" style="margin:6px 0 0">Valore stimato ${money(value(p))} · budget mercato ${money(Wd.user.tb ?? u.bal)} · cassa ${money(u.bal)} · pazienza del club ${patience(ns.c)}</p>
       ${p.team >= 0 && !p.loan ? `<div class="row" style="margin-top:8px"><button class="btn" data-act="askLoan" data-id="${p.id}">Chiedi in prestito</button><span class="mut">Fino a fine stagione, con un piccolo indennizzo e lo stipendio a tuo carico.</span></div>` : ''}${p.loan ? `<p class="mut">In prestito a ${esc(t.n)} da ${esc(Wd.teams[p.loan.from].n)}.</p>` : ''}`}
-      ${neg && neg.txt ? `<p class="acc">${esc(neg.txt)}</p>` : ''}</div>`;
+      ${neg && neg.txt ? `<p class="acc" id="negtxt">${esc(neg.txt)}</p>` : ''}</div>`;
   }
   modal(`<div class="row" style="align-items:flex-start;gap:18px">${sprite(p.sp, 'big')}<div style="flex:1;display:grid;gap:6px">
       <h2>${esc(spName(p.sp))} ${p.sh ? `<span class="mut">#${p.sh}</span>` : ''}</h2>
@@ -155,36 +157,56 @@ export function openPlayer(id, note = '') {
     <div class="card"><h3>Statistiche</h3><div class="row" style="gap:18px"><span>Stagione: <b>${st.ap}</b> presenze, <b>${st.g}</b> gol, <b>${st.a}</b> assist, voto <b>${st.ap ? (st.rt / st.ap).toFixed(2) : '—'}</b>, ${st.mvp} volte migliore in campo, ${st.yc} gialli, ${st.rc} rossi</span><span class="mut">Carriera: ${p.car.ap} presenze, ${p.car.g} gol, ${p.car.a} assist${p.car.nat ? `, ${p.car.nat} in nazionale (${p.car.ng || 0} gol)` : ''}</span></div></div>
     ${actions}`);
 }
-function contractForm(Wd, p, u, neg) {
-  const ask = wageAsk(Wd, p, u);
-  return `<p style="margin:0 0 8px">${p.team >= 0 ? `Accordo con il club trovato a ${money(neg.fee)}. ` : ''}Ora il contratto: il giocatore chiede circa <b>${money(ask)}</b> l'anno.</p>
-   <div class="row"><label class="f">Stipendio annuo (M)<input type="number" step="0.01" min="0" id="cw" value="${ask.toFixed(2)}"></label><label class="f">Anni${sel('', [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5]], 3, 'id="cy"')}</label><button class="btn pri" data-act="sign" data-id="${p.id}" style="align-self:end">Firma</button></div>`;
+const patience = n => `<span title="Offerte rifiutate prima che la trattativa salti">${'●'.repeat(Math.max(0, PATIENCE - n))}${'○'.repeat(Math.min(PATIENCE, n))}</span>`;
+function contractForm(Wd, p, u, ns) {
+  const ask = wageAsk(Wd, p, u), f = ns.form || {};
+  const club = p.team >= 0 ? `Accordo con il club trovato a ${money(ns.fee)} (vale fino a fine settimana). ` : '';
+  if (ns.k >= PATIENCE) return `<p>${club}${esc(spName(p.sp))} ha rotto le trattative per il contratto: riprova la settimana prossima.</p>`;
+  return `<p style="margin:0 0 8px">${club}Ora il contratto: il giocatore chiede circa <b>${money(ask)}</b> l'anno. Un premio alla firma conta come stipendio spalmato sugli anni; promettergli il posto da titolare abbassa la richiesta, un ruolo da riserva la alza.</p>
+   <div class="row"><label class="f">Stipendio annuo (M)<input type="number" step="0.01" min="0" id="cw" value="${(f.w ?? ask).toFixed(2)}"></label><label class="f">Anni${sel('', [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5]], f.y || 3, 'id="cy"')}</label>
+   <label class="f">Premio alla firma (M)<input type="number" step="0.05" min="0" id="cb" value="${(f.b || 0).toFixed(2)}"></label><label class="f">Ruolo promesso${sel('', Object.entries(ROLE_PROM).map(([k, v]) => [k, v.n]), f.r || 'rot', 'id="cr"')}</label></div>
+   <div class="row" style="margin-top:8px"><button class="btn pri" data-act="sign" data-id="${p.id}">Proponi il contratto</button>${ns.wask ? `<button class="btn" data-act="signAsk" data-id="${p.id}">Accetta la richiesta (${money(ns.wask)}/anno per ${ns.form?.y || 3} anni)</button>` : ''}<span class="mut">Pazienza del giocatore ${patience(ns.k)}</span></div>`;
 }
-A.bid = el => {
-  const Wd = W(), p = Wd.players[+el.dataset.id], u = userTeam(Wd);
-  const fee = Math.max(0, parseFloat(document.getElementById('bf').value) || 0);
+const negTxt = (p, txt) => { G().neg = { id: p.id, txt }; openPlayer(p.id); };
+function clubBid(Wd, p, fee) {
+  const u = userTeam(Wd), ns = negState(Wd, p);
+  if (ns.c >= PATIENCE || ns.fee != null) return openPlayer(p.id);
   const why = budgetCheck(Wd, u, fee, 0); if (why) { toast(why); return; }
   const r = evaluateBid(Wd, u, p, fee);
-  if (r.res === 'ok') G().neg = { id: p.id, stage: 'contract', fee, txt: '' };
-  else if (r.res === 'counter') G().neg = { id: p.id, stage: 'bid', ask: r.ask, txt: r.why };
-  else G().neg = { id: p.id, stage: 'bid', txt: r.why };
-  openPlayer(p.id);
-};
-A.sign = el => {
-  const Wd = W(), p = Wd.players[+el.dataset.id], u = userTeam(Wd);
-  const w = Math.max(0, parseFloat(document.getElementById('cw').value) || 0), y = +document.getElementById('cy').value;
-  const r = evaluateContract(Wd, p, u, w, y);
-  if (!r.ok) { G().neg = { ...(G().neg || { id: p.id, stage: 'contract', fee: 0 }), txt: r.why }; openPlayer(p.id); return; }
-  const fee = p.team >= 0 ? G().neg.fee : 0;
-  const why = budgetCheck(Wd, u, fee, w); if (why) { G().neg = { ...(G().neg || { id: p.id, stage: 'contract', fee: 0 }), txt: why }; openPlayer(p.id); return; }
+  if (r.res === 'ok') { ns.fee = fee; ns.ask = null; return negTxt(p, `${Wd.teams[p.team].n} accetta ${money(fee)}.`); }
+  if (r.ask) ns.ask = r.ask;
+  // un'offerta ridicola consuma più pazienza
+  ns.c += r.low ? 2 : 1;
+  negTxt(p, r.why + (ns.c >= PATIENCE ? ' La trattativa si chiude qui per questa settimana.' : ''));
+}
+A.bid = el => { const Wd = W(), p = Wd.players[+el.dataset.id]; clubBid(Wd, p, Math.max(0, parseFloat(document.getElementById('bf').value) || 0)); };
+A.bidAsk = el => { const Wd = W(), p = Wd.players[+el.dataset.id], ns = negState(Wd, p); if (ns.ask) clubBid(Wd, p, ns.ask); };
+function offerContract(Wd, p, w, y, b, role) {
+  const u = userTeam(Wd), ns = negState(Wd, p);
+  if (ns.k >= PATIENCE) return openPlayer(p.id);
+  ns.form = { w, y, b, r: role };
+  const fee = p.team >= 0 ? ns.fee : 0;
+  if (fee == null) return openPlayer(p.id);
+  const why = budgetCheck(Wd, u, fee + b, w); if (why) return negTxt(p, why);
+  const r = evaluateContract(Wd, p, u, w, y, { bonus: b, role });
+  if (!r.ok) {
+    ns.k++; if (r.ask) ns.wask = r.ask;
+    return negTxt(p, r.why + (ns.k >= PATIENCE ? ' Il giocatore si alza dal tavolo: riprova la settimana prossima.' : ''));
+  }
   const from = p.team >= 0 ? Wd.teams[p.team].n : 'gli svincolati';
   const fromId = p.team;
   moveTo(Wd, p, u, fee, w, y);
+  if (b > 0) { u.bal -= b; u.season.exp['Premi alla firma'] = (u.season.exp['Premi alla firma'] || 0) + b; }
+  if (role !== 'ris') p.prom = { r: role, s: Wd.season };
   logTx(Wd, { p: p.id, sp: p.sp, from: fromId, to: u.id, fee, k: fromId >= 0 ? 't' : 'f', o: ovr(p) });
-  if (Wd.user.tb != null) Wd.user.tb = Math.max(0, Math.round((Wd.user.tb - fee) * 10) / 10);
+  if (Wd.user.tb != null) Wd.user.tb = Math.max(0, Math.round((Wd.user.tb - fee - b) * 10) / 10);
   news(Wd, 'transfer', `${u.n} acquista ${SPECIES[p.sp].n} da ${from}${fee ? ' per ' + money(fee) : ''}.`, [p.id]);
-  G().neg = null; closeModal(); toast(`${spName(p.sp)} è un tuo giocatore!`); rerender();
-};
+  delete Wd.negs[p.id];
+  G().neg = null; closeModal(); toast(`${spName(p.sp)} è un tuo giocatore!${role === 'tit' ? ' Gli hai promesso il posto da titolare.' : ''}`); rerender();
+}
+const num = id => Math.max(0, parseFloat(document.getElementById(id).value) || 0);
+A.sign = el => { const Wd = W(), p = Wd.players[+el.dataset.id]; offerContract(Wd, p, num('cw'), +document.getElementById('cy').value, num('cb'), document.getElementById('cr').value); };
+A.signAsk = el => { const Wd = W(), p = Wd.players[+el.dataset.id], ns = negState(Wd, p); if (ns.wask) offerContract(Wd, p, ns.wask, ns.form?.y || 3, 0, ns.form?.r || 'rot'); };
 A.renew = el => {
   const Wd = W(), p = Wd.players[+el.dataset.id], nw = parseFloat(document.getElementById('rw').value) || 0;
   const why = budgetCheck(Wd, userTeam(Wd), 0, nw, p.con.w); if (why) { openPlayer(p.id, why); return; }
@@ -380,7 +402,7 @@ SCREENS.mercato = g => {
       <label class="f">Valore max (M)<input type="number" min="0" value="${f.max}" data-ch="mf" data-k="max"></label>
       <label class="f">Valutazione min<input type="number" min="0" max="99" value="${f.min}" data-ch="mf" data-k="min"></label>
       <label class="f">Età max<input type="number" min="15" max="45" value="${f.age}" data-ch="mf" data-k="age"></label>
-      <button class="btn ${f.fa ? 'pri' : ''}" data-act="mfa">Solo svincolati</button><button class="btn ${f.ls ? 'pri' : ''}" data-act="mfl">Solo in vendita</button><button class="btn ghost" data-act="nav" data-v="trasferimenti">Centro trasferimenti</button></div>${f.fa ? '<p class="mut" style="margin:0"><small>Senza cartellino da pagare, gli svincolati giovani chiedono stipendi alti (quasi il doppio fino a 23 anni). Dai 29 anni chi resta senza squadra perde qualità ogni estate.</small></p>' : ''}
+      <button class="btn ${f.fa ? 'pri' : ''}" data-act="mfa">Solo svincolati</button><button class="btn ${f.ls ? 'pri' : ''}" data-act="mfl">Solo in vendita</button><button class="btn ghost" data-act="nav" data-v="trasferimenti">Centro trasferimenti</button></div>
     <p class="mut" style="margin:0">${total} giocatori trovati${total > 120 ? ', mostro i primi 120' : ''}. Nelle regioni poco osservate la valutazione è una forbice: manda l'osservatore dalla schermata Staff.</p>
     <div class="tw" style="max-height:640px"><table><thead><tr><th>Pokémon</th><th>Club</th><th>Ruolo</th><th class="r">Età</th><th class="c">Val</th><th>Pot</th><th class="r">Valore</th><th class="r">Stip.</th></tr></thead><tbody>${l.map(p => `<tr class="click" data-act="player" data-id="${p.id}"><td><span class="pn">${sprite(p.sp)}<b>${esc(pName(p))}</b></span></td><td>${p.team >= 0 ? esc(tName(Wd, p.team)) : '<span class="mut">Svincolato</span>'}</td><td>${roleTag(natRole(p))}</td><td class="r">${p.age}</td><td class="c">${ovrShown(Wd, p)}</td><td>${potShown(Wd, p)}</td><td class="r">${know(Wd, p) >= 40 ? money(value(p)) : '?'}</td><td class="r">${money(p.con.w)}</td></tr>`).join('')}</tbody></table></div>
     <div class="card"><h3>I tuoi giocatori in vendita</h3>${listed.length ? listed.map(p => `<span class="pill" data-act="player" data-id="${p.id}" style="cursor:pointer">${esc(pName(p))} · ${money(p.list)}</span>`).join(' ') : '<p class="mut" style="margin:0">Nessuno. Metti in vendita un giocatore dalla sua scheda: le offerte arriveranno nella posta.</p>'}</div>`;
