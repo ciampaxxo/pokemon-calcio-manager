@@ -5,7 +5,7 @@ import { makeWorld, teamOvr, DIV_NAME, DIVS } from './world.js';
 import { team, slotLabel, windowOpen, leagueId, sortTable } from './comps.js';
 import { startCareer, prepareSlot, runSlot, newSeason, userTeam, slotCode } from './season.js';
 import * as store from './store.js';
-import { esc, crest, money, modal, closeModal, toast, sprite, tName } from './ui.js';
+import { esc, crest, money, modal, closeModal, toast, sprite, tName, boardName } from './ui.js';
 import { SCREENS, A, NAV, unreadCount } from './screens.js';
 import { liveView, startLive } from './live.js';
 import { draftView } from './draftui.js';
@@ -42,11 +42,12 @@ function titleView() {
   return `<div class="title"><div class="box">
     <div class="logo">Pokémon<span>Calcio Manager</span></div>
     <div class="parade">${parade.map(id => spriteURL(id) ? `<img src="${spriteURL(id)}" alt="" style="image-rendering:pixelated">` : '').join('')}</div>
-    <p class="mut" style="margin:0;max-width:60ch">Quattro campionati regionali (Kanto, Hoenn, Sinnoh e Galar), tre divisioni ciascuno, 120 club. Coppe nazionali, Lega dei Campioni, Coppa delle Regioni e la Coppa dei Tipi fra nazionali. Prendi una panchina e porta la tua squadra in cima.</p>
+    <p class="mut" style="margin:0;max-width:60ch">Quattro campionati regionali (Kanto, Hoenn, Sinnoh e Galar), quattro divisioni ciascuno, 160 club e rose da 15. Ogni forma con BST da 400 in su esiste in un solo esemplare. Coppe nazionali aperte a tutti, Lega dei Campioni, Coppa delle Regioni e la Coppa dei Tipi fra nazionali. Prendi una panchina e porta la tua squadra in cima.</p>
     <div class="menu">
       <button class="btn pri" data-act="newCareer">Nuova carriera<small>Modalità manageriale</small></button>
       <button class="btn" data-act="goDraft">Draft<small>Indovina il ruolo di ogni Pokémon</small></button>
       <label class="btn">Importa file<small>Salvataggio esportato</small><input type="file" accept=".json,.txt,application/json" data-ch="importFile" hidden></label>
+      ${installPrompt ? '<button class="btn" data-act="install">Installa l’app<small>Sulla schermata Home, anche offline</small></button>' : ''}
     </div>
     <div><h3 style="margin-bottom:8px">Carriere salvate</h3><div class="saves" id="saves"><p class="mut">Cerco i salvataggi…</p></div></div>
   </div></div>`;
@@ -143,9 +144,24 @@ function shellView() {
       <button class="btn pri cont" data-act="cont">${W.phase === 'end' ? 'Nuova stagione' : 'Continua ▸'}</button>
     </header>
     <nav class="side">${nav}</nav>
-    <main class="main">${body}</main></div>`;
+    <main class="main">${body}</main>
+    <nav class="tabbar">${tabbar(W, u)}</nav></div>`;
 }
-A.nav = (el, e) => { e && e.preventDefault(); G.view = el.dataset.v; G.arg = el.dataset.arg ?? null; render(); };
+A.nav = (el, e) => { e && e.preventDefault(); closeModal(); G.view = el.dataset.v; G.arg = el.dataset.arg ?? null; render(); };
+// sul telefono: le cinque sezioni più usate in basso, il resto nel menu "Altro"
+const TABS = [['home', 'Home', '⌂'], ['inbox', 'Posta', '✉'], ['squadra', 'Rosa', '☰'], ['tattiche', 'Tattiche', '◎']];
+const TABS_FREE = [['inbox', 'Posta', '✉'], ['notizie', 'Notizie', '☷'], ['competizioni', 'Coppe', '🏆'], ['lavoro', 'Carriera', '◎']];
+function tabbar(W, u) {
+  const tabs = u ? TABS : TABS_FREE, n = unreadCount(W);
+  const inTabs = tabs.some(t => t[0] === G.view);
+  return tabs.map(([v, l, i]) => `<a href="#${v}" data-act="nav" data-v="${v}" class="${G.view === v ? 'on' : ''}"><i aria-hidden="true">${i}</i>${l}${v === 'inbox' && n ? `<span class="n">${n}</span>` : ''}</a>`).join('')
+    + `<a href="#altro" data-act="moreMenu" class="${inTabs ? '' : 'on'}"><i aria-hidden="true">⋯</i>Altro</a>`;
+}
+A.moreMenu = () => {
+  const u = userTeam(G.W);
+  const items = NAV.filter(n => !n.sep && (!n.need || u));
+  modal(`<h3>Sezioni</h3><div class="more">${items.map(n => `<a href="#${n.v}" data-act="nav" data-v="${n.v}" class="btn ${G.view === n.v ? 'pri' : ''}">${n.l}</a>`).join('')}</div>`, 'sheet');
+};
 
 export async function autosave() {
   if (!G.W) return;
@@ -172,7 +188,7 @@ function preMatch(P) {
   const opp = f.h === me ? Aw : H;
   const out = userTeam(W).pl.map(id => W.players[id]).filter(p => p.inj || p.ban);
   modal(`<h4>${esc(W.comps[f.c].n)} · ${esc(slotLabel(P.slot))}</h4>
-    <div class="board"><div class="tm">${crest(H, 40)}${esc(H.n)}</div><div class="sc mut" style="font-size:28px">VS</div><div class="tm r">${esc(Aw.n)}${crest(Aw, 40)}</div></div>
+    <div class="board"><div class="tm">${crest(H, 40)}${boardName(H)}</div><div class="sc mut" style="font-size:28px">VS</div><div class="tm r">${boardName(Aw)}${crest(Aw, 40)}</div></div>
     <div class="row sp"><span>Forza: <b class="num">${teamOvr(W, H)}</b> contro <b class="num">${teamOvr(W, Aw)}</b></span><span class="mut">Meteo: ${esc(f.weather)}${f.neutral ? ' · campo neutro' : ''}</span></div>
     <p class="mut" style="margin:0">${esc(opp.n)} gioca con il ${esc(opp.tac.f)} (${esc(opp.tac.style || 'equilibrato')}).${out.length ? ` Indisponibili da noi: ${out.map(p => esc(SPECIES[p.sp].n)).join(', ')}.` : ''}</p>
     <div class="row"><button class="btn pri" data-act="playLive">Gioca in diretta</button><button class="btn" data-act="playSim">Simula</button><button class="btn ghost" data-act="preTactics">Rivedi la formazione</button></div>`);
@@ -200,7 +216,7 @@ function resultModal({ f, r }, R) {
   const sc = side => r.goals.filter(g => g.side === side).map(g => `${esc(SPECIES[W.players[g.id]?.sp]?.n || '?')} ${g.m}'`).join(', ');
   const same = R.results.filter(x => x.f.c === f.c && x !== R.results.find(y => y.f === f)).slice(0, 12);
   modal(`<h4>${esc(W.comps[f.c]?.n || '')}</h4>
-    <div class="board"><div class="tm">${crest(H, 40)}${esc(H.n)}</div><div class="sc">${r.hg}-${r.ag}</div><div class="tm r">${esc(Aw.n)}${crest(Aw, 40)}</div></div>
+    <div class="board"><div class="tm">${crest(H, 40)}${boardName(H)}</div><div class="sc">${r.hg}-${r.ag}</div><div class="tm r">${boardName(Aw)}${crest(Aw, 40)}</div></div>
     ${r.pen ? `<p class="acc" style="margin:0;text-align:center">Rigori ${r.pen[0]}-${r.pen[1]}</p>` : ''}
     <div class="row sp mut" style="font-size:14px"><span>${sc(0)}</span><span>${sc(1)}</span></div>
     ${r.motm && W.players[r.motm] ? `<p style="margin:0">Migliore in campo: <b>${esc(SPECIES[W.players[r.motm].sp].n)}</b> (${r.rt[r.motm]})</p>` : ''}
@@ -222,4 +238,14 @@ window.addEventListener('hashchange', () => {
   const h = location.hash.slice(1);
   if (G.scr === 'game' && h && SCREENS[h] && h !== G.view) { G.view = h; render(); }
 });
+// ---------- web app: installazione e funzionamento offline ----------
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; if (G.scr === 'title') render(); });
+window.addEventListener('appinstalled', () => { installPrompt = null; toast('App installata'); });
+A.install = async () => { if (!installPrompt) return; installPrompt.prompt(); await installPrompt.userChoice.catch(() => null); installPrompt = null; render(); };
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(() => { /* ospitato dove i service worker non sono permessi */ });
+}
+// chiede al browser di non cancellare i salvataggi quando lo spazio scarseggia
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
 boot().catch(e => { root.innerHTML = `<div class="loading">Errore di caricamento: ${esc(e.message)}</div>`; });

@@ -1,0 +1,58 @@
+// Generato da tools/make-sw.py: non modificarlo a mano.
+// Prima la rete per la pagina (così gli aggiornamenti arrivano), la cache per tutto il resto; offline tutto dalla cache.
+const CACHE = 'pcm-94fe38e9e4b5';
+const FILES = [
+"./",
+"index.html",
+"manifest.webmanifest",
+"css/style.css",
+"js/app.js",
+"js/comps.js",
+"js/data.js",
+"js/draft.js",
+"js/draftui.js",
+"js/engine.js",
+"js/live.js",
+"js/pitch.js",
+"js/rng.js",
+"js/screens.js",
+"js/season.js",
+"js/store.js",
+"js/ui.js",
+"js/world.js",
+"data/pokemon.json",
+"data/sprites.json",
+"data/followers/atlas0.png",
+"data/followers/atlas1.png",
+"data/followers/atlas2.png",
+"data/followers/atlas3.png",
+"data/followers/atlas4.png",
+"data/followers/atlas5.png",
+"icons/apple-touch-icon.png",
+"icons/favicon-64.png",
+"icons/icon-192.png",
+"icons/icon-512.png",
+"icons/maskable-512.png"
+];
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('pcm-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  // i caratteri di Google: dalla cache se ci sono, altrimenti dalla rete e poi in cache
+  if (url.hostname.endsWith('fonts.googleapis.com') || url.hostname.endsWith('fonts.gstatic.com')) {
+    e.respondWith(caches.open(CACHE + '-font').then(c => c.match(req).then(r => r || fetch(req).then(res => { c.put(req, res.clone()); return res; }))));
+    return;
+  }
+  if (url.origin !== location.origin) return;
+  if (req.mode === 'navigate') {
+    e.respondWith(fetch(req).catch(() => caches.match('index.html')));
+    return;
+  }
+  e.respondWith(caches.match(req, { ignoreSearch: true }).then(r => r || fetch(req)));
+});

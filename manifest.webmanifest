@@ -1,0 +1,19 @@
+{
+  "name": "Pokémon Calcio Manager",
+  "short_name": "Calcio Manager",
+  "description": "Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#09090a",
+  "theme_color": "#000000",
+  "categories": ["games", "sports"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

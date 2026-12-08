@@ -34,6 +34,8 @@ export function crest(t, size = 30) {
   ][k];
   return `<svg class="crest" width="${size}" height="${Math.round(size * 1.15)}" viewBox="0 0 40 46"><defs><clipPath id="${id}"><path d="M3 3 H37 V22 C37 34 28 41 20 44 C12 41 3 34 3 22Z"/></clipPath></defs><g clip-path="url(#${id})">${pat}</g><path d="M3 3 H37 V22 C37 34 28 41 20 44 C12 41 3 34 3 22Z" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="2"/><text x="20" y="22" font-size="10" font-family="Saira Condensed,Arial Narrow" font-weight="800" fill="#fff" stroke="#000" stroke-width="2.2" paint-order="stroke" text-anchor="middle">${esc(t.sh)}</text></svg>`;
 }
+// nel tabellone: nome intero, o la sigla sugli schermi stretti
+export const boardName = t => `<span class="tnl">${esc(t.n)}</span><span class="tns">${esc(t.sh)}</span>`;
 export const tName = (W, id) => { const t = team(W, id); return t ? t.n : '—'; };
 export const tLink = (W, id, me) => { const t = team(W, id); if (!t) return '—'; return `<span class="pn" ${t.nat ? '' : `data-act="club" data-id="${id}" style="cursor:pointer"`}>${crest(t, 20)}<b class="${me === id ? 'acc' : ''}">${esc(t.n)}</b></span>`; };
 

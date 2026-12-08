@@ -23,6 +23,11 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
 - Le partite si giocano in diretta, con cambi e tattica a gara in corso, oppure si simulano.
 - I Pokémon crescono in allenamento e invecchiano. Squalifiche dopo 6 gialli o un rosso (una giornata), infortuni brevi: 15 giocatori bastano per una stagione.
 
+**Web app**
+- Si installa sul telefono o sul computer (manifest e icone) e funziona anche offline, grazie al service worker `sw.js` che tiene in cache tutti i file.
+- Sul telefono il menu diventa una barra in basso (Home, Posta, Rosa, Tattiche, Altro), le schede si aprono dal basso e il tabellone usa le sigle dei club.
+- Per installarla serve un indirizzo HTTPS (per esempio GitHub Pages). Dopo ogni modifica ai file del gioco va rigenerato il service worker, così i telefoni scaricano la versione nuova: `python3 tools/make-sw.py`.
+
 **Draft (secondaria)**
 - 11 turni: a ogni turno scegli un Pokémon fra tre e lo metti in un posto del modulo.
 - Il punteggio misura quanto la tua disposizione si avvicina a quella ottima degli stessi giocatori.

@@ -4,7 +4,7 @@ import { ovrAt } from './world.js';
 import { Match, shootout, STYLES, DIALS } from './engine.js';
 import { team, needsShootout } from './comps.js';
 import { runSlot } from './season.js';
-import { esc, crest, sprite, bar, fitCol, roleTag, toast, pName } from './ui.js';
+import { esc, crest, sprite, bar, fitCol, roleTag, toast, pName, boardName } from './ui.js';
 import { A } from './screens.js';
 import { pitchTargets, drawPitch } from './pitch.js';
 
@@ -62,7 +62,7 @@ export function liveView(G) {
   const L = G.live, m = L.m, H = m.s[0].team, Aw = m.s[1].team;
   const end = m.done;
   return `<div class="main" style="max-width:1300px;margin:auto">
-    <div class="board"><div class="tm">${crest(H, 46)}<span>${esc(H.n)}</span></div><div><div class="sc" id="lv-sc">${m.g[0]}-${m.g[1]}</div><div class="min" id="lv-min">${minTxt(m)}</div></div><div class="tm r"><span>${esc(Aw.n)}</span>${crest(Aw, 46)}</div></div>
+    <div class="board"><div class="tm">${crest(H, 46)}<span>${boardName(H)}</span></div><div><div class="sc" id="lv-sc">${m.g[0]}-${m.g[1]}</div><div class="min" id="lv-min">${minTxt(m)}</div></div><div class="tm r"><span>${boardName(Aw)}</span>${crest(Aw, 46)}</div></div>
     <div class="lvpitch"><canvas id="lv-pitch" aria-label="Il campo: dove si gioca il pallone"></canvas></div>
     <div class="row sp"><div class="row" id="lv-ctl">${controls(G)}</div><span class="mut">${esc(G.W.comps[L.f.c].n)} · meteo ${esc(WEATHER[m.weather]?.n || m.weather)}</span></div>
     <div class="grid g2"><div style="display:grid;gap:12px;align-content:start"><div class="feed" id="lv-feed">${feed(m)}</div><div class="card" id="lv-st" style="display:grid;gap:6px">${stats(m)}</div></div><div id="lv-team">${teamPanel(G)}</div></div></div>`;
