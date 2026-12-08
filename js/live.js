@@ -6,13 +6,23 @@ import { team, needsShootout } from './comps.js';
 import { runSlot } from './season.js';
 import { esc, crest, sprite, bar, fitCol, roleTag, toast, pName } from './ui.js';
 import { A } from './screens.js';
+import { pitchTargets, drawPitch } from './pitch.js';
 
 export function startLive(G, P) {
   const W = G.W, f = P.userFx, side = f.h === W.user.team ? 0 : 1;
   const m = new Match(W, team(W, f.h), team(W, f.a), { weather: f.weather, neutral: f.neutral, log: true, manual: side });
   G.live = { m, f, P, side, speed: G.speed || 250, run: true, timer: null, out: null, nEv: 0, ht: false, pen: null };
   G.view = 'live';
+  pitchTargets(m);
   setTimer(G);
+  animate(G);
+}
+// il campo si ridisegna a ogni fotogramma finché la diretta è aperta
+function animate(G) {
+  const L = G.live; if (!L) return;
+  const cv = document.getElementById('lv-pitch');
+  if (cv) drawPitch(cv, L.m, [L.m.s[0].team, L.m.s[1].team], L.speed);
+  requestAnimationFrame(() => { if (G.live === L) animate(G); });
 }
 function setTimer(G) {
   const L = G.live; if (!L) return;
@@ -24,6 +34,7 @@ function tick(G) {
   const L = G.live; if (!L) return;
   const m = L.m;
   m.step();
+  pitchTargets(m);
   if (m.htDone && !L.ht) { L.ht = true; L.run = false; clearInterval(L.timer); toast('Intervallo: puoi cambiare tattica e giocatori'); }
   if (m.pendingInjury != null) { L.run = false; clearInterval(L.timer); toast('Un tuo giocatore è infortunato: scegli il cambio'); L.out = m.pendingInjury; }
   if (m.done) { clearInterval(L.timer); L.run = false; finishShootout(G); }
@@ -35,11 +46,6 @@ function stats(m) {
   const s = m.st, tot = Math.max(1, s.poss[0] + s.poss[1]);
   const rows = [['Possesso', Math.round(s.poss[0] / tot * 100), Math.round(s.poss[1] / tot * 100), '%'], ['Tiri', s.sh[0], s.sh[1]], ['In porta', s.sot[0], s.sot[1]], ['Angoli', s.cor[0], s.cor[1]], ['Falli', s.fou[0], s.fou[1]], ['Gialli', s.yc[0], s.yc[1]], ['Rossi', s.rc[0], s.rc[1]]];
   return rows.map(([n, a, b, u = '']) => { const t = Math.max(1, a + b); return `<div class="stat"><b class="num">${a}${u}</b><div><small class="mut">${n}</small><div class="dual"><i style="width:${a / t * 100}%"></i><u style="width:${b / t * 100}%"></u></div></div><b class="num r" style="text-align:right">${b}${u}</b></div>`; }).join('');
-}
-function zone(m) {
-  // la zona dove si trova il pallone, vista da sinistra (casa) a destra (ospiti)
-  const z = m.ball === 0 ? 4 + m.zone : 3 - m.zone;
-  return Array.from({ length: 8 }, (_, i) => `<i class="${i === z ? 'on' : ''}"></i>`).join('');
 }
 function teamPanel(G) {
   const L = G.live, m = L.m, s = m.s[L.side], W = G.W;
@@ -57,7 +63,7 @@ export function liveView(G) {
   const end = m.done;
   return `<div class="main" style="max-width:1300px;margin:auto">
     <div class="board"><div class="tm">${crest(H, 46)}<span>${esc(H.n)}</span></div><div><div class="sc" id="lv-sc">${m.g[0]}-${m.g[1]}</div><div class="min" id="lv-min">${minTxt(m)}</div></div><div class="tm r"><span>${esc(Aw.n)}</span>${crest(Aw, 46)}</div></div>
-    <div class="zone" id="lv-zone" title="Dove si gioca il pallone">${zone(m)}</div>
+    <div class="lvpitch"><canvas id="lv-pitch" aria-label="Il campo: dove si gioca il pallone"></canvas></div>
     <div class="row sp"><div class="row" id="lv-ctl">${controls(G)}</div><span class="mut">${esc(G.W.comps[L.f.c].n)} · meteo ${esc(WEATHER[m.weather]?.n || m.weather)}</span></div>
     <div class="grid g2"><div style="display:grid;gap:12px;align-content:start"><div class="feed" id="lv-feed">${feed(m)}</div><div class="card" id="lv-st" style="display:grid;gap:6px">${stats(m)}</div></div><div id="lv-team">${teamPanel(G)}</div></div></div>`;
 }
@@ -74,7 +80,6 @@ function update(G) {
   if (!q('lv-sc')) return;
   q('lv-sc').textContent = `${m.g[0]}-${m.g[1]}`;
   q('lv-min').textContent = minTxt(m);
-  q('lv-zone').innerHTML = zone(m);
   q('lv-feed').innerHTML = feed(m);
   q('lv-st').innerHTML = stats(m);
   q('lv-ctl').innerHTML = controls(G);
@@ -89,6 +94,7 @@ A.lvSkip = () => {
   const L = G().live, m = L.m;
   m.o.manual = null; if (m.pendingInjury != null) { const s = m.s[L.side], x = s.on.find(y => y.id === m.pendingInjury); if (x) m.autoSub(s, x); m.pendingInjury = null; }
   while (!m.done) m.step();
+  pitchTargets(m);
   L.run = false; clearInterval(L.timer); finishShootout(G()); update(G());
 };
 A.lvOut = el => { const L = G().live, id = +el.dataset.id; L.out = L.out === id ? null : id; L.sig = null; update(G()); };

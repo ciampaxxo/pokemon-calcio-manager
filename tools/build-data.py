@@ -92,6 +92,24 @@ for p in out:
     p['bst'] = bst_for(p['n'], _base, _forms)
     if p['bst'] is None: _miss.append(p['n']); p['bst'] = 300
 if _miss: print('senza BST:', _miss)
+
+# sprite "Followers" di Essentials (fogli 4x4: giù, sinistra, destra, su) per il campo della partita in diretta.
+# Con un terzo argomento (la cartella Followers) si copiano in data/followers; senza, si usano quelli già copiati.
+import shutil
+from pbs_bst import essentials_id
+_fdir = 'data/followers'
+os.makedirs(_fdir, exist_ok=True)
+_src = sys.argv[3] if len(sys.argv) > 3 else None
+_have = set(x[:-4] for x in os.listdir(_src or _fdir) if x.endswith('.png'))
+_used = set()
+for p in out:
+    e = essentials_id(p['n'])
+    if e and e not in _have: e = e.split('_')[0]
+    if not e or e not in _have: continue
+    p['fw'] = e; _used.add(e)
+if _src:
+    for e in _used: shutil.copyfile(os.path.join(_src, e + '.png'), os.path.join(_fdir, e + '.png'))
+print('followers', len(_used), 'file per', sum(1 for p in out if 'fw' in p), 'forme')
 json.dump(out, open('data/pokemon.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 json.dump({p['k']: spr['s'][p['k']] for p in out}, open('data/sprites.json', 'w'), separators=(',', ':'))
 print(len(out), 'specie')

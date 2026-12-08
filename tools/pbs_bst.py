@@ -20,6 +20,8 @@ def norm(s):
     s = s.lower().replace('♀', 'f').replace('♂', 'm').replace('é', 'e')
     return re.sub(r'[^a-z0-9]', '', s)
 
+BASE_ID, FORM_NO = {}, {}
+
 def load(folder):
     base, forms, ids = {}, {}, {}
     for fn in ('pokemon.txt', 'pokemon_Gen_9_Pack.txt'):
@@ -29,14 +31,17 @@ def load(folder):
             if 'BaseStats' not in s: continue
             bst = sum(int(x) for x in s['BaseStats'].split(','))
             base[norm(s.get('Name', s['_id']))] = bst
+            BASE_ID[norm(s.get('Name', s['_id']))] = s['_id']
             ids[s['_id']] = (s.get('Name', s['_id']), bst)
     for fn in ('pokemon_forms.txt', 'pokemon_forms_Gen_9_Pack.txt'):
         p = os.path.join(folder, fn)
         if not os.path.exists(p): continue
         for s in sections(p):
-            sid = s['_id'].split(',')[0]
-            if sid not in ids or 'BaseStats' not in s: continue
+            sid, fno = (s['_id'].split(',') + ['0'])[:2]
+            if sid not in ids: continue
             name = ids[sid][0]
+            FORM_NO.setdefault(norm(name), []).append((s.get('FormName', ''), int(fno)))
+            if 'BaseStats' not in s: continue
             forms.setdefault(norm(name), []).append((s.get('FormName', ''), sum(int(x) for x in s['BaseStats'].split(','))))
     return base, forms
 
@@ -67,3 +72,31 @@ def bst_for(name, base, forms):
         sc = sum(1 for w in words if w and w in fn)
         if sc > score: best, score = b, sc
     return best if best is not None else base[key]
+
+def _split(name):
+    """('Raichu (Alola)') -> (chiave normalizzata della specie, parole della forma)"""
+    if name in ALIAS: return norm(ALIAS[name]), []
+    m = re.match(r'^(.*?)\s*\((.+)\)\s*$', name)
+    root, tag = (m.group(1), m.group(2)) if m else (name, '')
+    root = re.sub(r'\s*[♂♀]$', '', root).strip()
+    key = norm(root)
+    if key not in BASE_ID:
+        parts = root.split()
+        while parts and norm(' '.join(parts)) not in BASE_ID: parts = parts[:-1]
+        if not parts: return None, []
+        tag = (root[len(' '.join(parts)):].strip() + ' ' + tag).strip()
+        key = norm(' '.join(parts))
+    return key, [norm(REGIONAL.get(w.lower(), w)) for w in re.split(r'[\s,]+', tag) if w]
+
+def essentials_id(name):
+    """nome del file di Essentials per la forma: 'RAICHU_1', 'BULBASAUR'. Serve load() prima."""
+    key, words = _split(name)
+    if key is None: return None
+    sid = BASE_ID[key]
+    if not words: return sid
+    best, score = None, 0
+    for fname, n in FORM_NO.get(key, []):
+        fn = norm(fname)
+        sc = sum(1 for w in words if w and w in fn)
+        if sc > score: best, score = n, sc
+    return f'{sid}_{best}' if best else sid
