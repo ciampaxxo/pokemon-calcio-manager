@@ -75,11 +75,19 @@ export function aiMarket(W) {
   const ai = W.teams.filter(t => !isUser(W, t));
   for (const t of ai) listSurplus(W, t);
   const listed = Object.values(W.players).filter(p => p.list && p.team >= 0 && !p.loan);
+  // l'archivio degli osservatori: tutti i giocatori acquistabili, per ruolo, dal più forte
+  const idx = {};
+  for (const t of ai) for (const id of t.pl) { const p = W.players[id]; if (p && !p.loan && !p.inj) (idx[natRole(p)] ||= []).push([ovr(p), p]); }
+  for (const id of W.fa) { const p = W.players[id]; if (p && !p.inj) (idx[natRole(p)] ||= []).push([ovr(p), p]); }
+  for (const r in idx) idx[r].sort((a, b) => b[0] - a[0]);
   for (const t of shuffle(ai.slice())) {
     const want = aiTarget(t) - t.pl.length;
-    const chance = want > 2 ? .9 : want > 0 ? .6 : .2;
-    if (rnd() < chance) tryBuy(W, t, listed);
-    if (want > 3 && rnd() < .5) tryBuy(W, t, listed);
+    const chance = want > 2 ? .9 : want > 0 ? .6 : .2 + (t.bal > 40 ? .2 : 0);
+    if (rnd() < chance) tryBuy(W, t, listed, idx);
+    if (want > 1 && rnd() < .8) tryBuy(W, t, listed, idx);
+    if (want > 4) tryBuy(W, t, listed, idx);
+    // i club di vertice cercano ogni settimana un titolare migliore, anche nelle divisioni minori
+    if (t.div <= 1 && rnd() < (t.div ? .35 : .55)) tryBuy(W, t, listed, idx, true);
   }
   aiLoans(W, ai);
   userOffers(W);
@@ -88,6 +96,11 @@ export function aiMarket(W) {
 function listSurplus(W, t) {
   const ps = t.pl.map(id => W.players[id]).filter(p => p && !p.loan).sort((a, b) => ovr(b) - ovr(a));
   const target = aiTarget(t);
+  // in rosso: si vende chi costa di più, a prezzo di saldo
+  if (t.bal < 0 && rnd() < .3) {
+    const rich = ps.filter(p => !p.list && canLose(W, t, p)).sort((a, b) => b.con.w - a.con.w)[0];
+    if (rich) rich.list = Math.max(.05, Math.round(value(rich) * .8 * 10) / 10);
+  }
   ps.forEach((p, i) => {
     if (p.list) { if (rnd() < .1) p.list = Math.max(.05, Math.round(p.list * .9 * 10) / 10); return; }
     const surplus = i >= target - 1 || (p.age >= 31 && i >= 13) || (ps.length > target && i === ps.length - 1);
@@ -95,43 +108,53 @@ function listSurplus(W, t) {
   });
 }
 // cosa serve: il reparto più scoperto rispetto alla rosa ideale, altrimenti il titolare più debole
-function needOf(W, t) {
+function needOf(W, t, up = false) {
   const target = aiTarget(t), cnt = {};
   for (const id of t.pl) { const p = W.players[id]; if (p) cnt[natRole(p)] = (cnt[natRole(p)] || 0) + 1; }
   let best = null, bd = 0;
   for (const r of ROLES) { const d = Math.round(SQUAD[r] * target / SQUAD_START) - (cnt[r] || 0); if (d > bd) { bd = d; best = r; } }
   const xi = t.xi.filter(id => id != null && W.players[id]).map(id => W.players[id]);
   const weakest = xi.sort((a, b) => ovr(a) - ovr(b))[0];
-  if (best && t.pl.length < target) {
+  // i club ricchi con un titolare debole preferiscono un rinforzo vero anche con la rosa corta
+  const rich = t.bal > incomeYear(W, t) * .4 && weakest && ovr(weakest) < teamOvr(W, t) - 3;
+  if (!up && best && t.pl.length < target && !(rich && rnd() < .5)) {
     const same = t.pl.map(id => W.players[id]).filter(p => p && natRole(p) === best).map(ovr);
     const lvl = teamOvr(W, t);
-    return { role: best, min: Math.min(lvl - 12, same.length ? Math.max(...same) : 0), upgrade: false };
+    return { role: best, min: Math.min(lvl - 22, same.length ? Math.max(...same) : 0), upgrade: false };
   }
   if (!weakest) return null;
   return { role: natRole(weakest), min: ovr(weakest) + 3, upgrade: true, out: weakest };
 }
-function tryBuy(W, t, listed) {
-  const need = needOf(W, t); if (!need) return;
-  const budget = Math.max(0, t.bal * .45), wages = wageBill(W, t), cap = incomeYear(W, t) * .95;
+function tryBuy(W, t, listed, idx, up = false) {
+  const need = needOf(W, t, up); if (!need) return;
+  const inc = incomeYear(W, t), feeW = 1.5 * clamp(40 / inc, .25, 1.5);
+  const budget = Math.max(0, Math.min(t.bal * .45, inc * .8)), wages = wageBill(W, t), cap = incomeYear(W, t) * .95;
   const pool = new Set();
   for (const p of listed) if (natRole(p) === need.role) pool.add(p);
-  for (let k = 0; k < 45; k++) { const o = pick(W.teams); if (o !== t && !isUser(W, o) && o.rep <= t.rep + 8) { const p = W.players[pick(o.pl)]; if (p) pool.add(p); } }
+  // dall'archivio: chi è sopra la soglia, fino a 15 punti oltre (i più forti costano troppo per i più)
+  const reach = need.upgrade ? 15 + Math.max(0, 2 - t.div) * 5 : 15;
+  const band = (idx?.[need.role] || []).filter(([o]) => o >= need.min && o <= need.min + reach);
+  for (const [, p] of band.length > 60 ? shuffle(band.slice()).slice(0, 60) : band) pool.add(p);
+  for (let k = 0; k < 20; k++) { const o = pick(W.teams); if (o !== t && !isUser(W, o) && o.rep <= t.rep + 8) { const p = W.players[pick(o.pl)]; if (p) pool.add(p); } }
   for (let k = 0; k < 25 && W.fa.length; k++) { const p = W.players[pick(W.fa)]; if (p) pool.add(p); }
   let best = null, bs = -1e9;
   for (const p of pool) {
     if (!p || p.inj || p.loan || p.yt || natRole(p) !== need.role || p.team === t.id) continue;
+    if ((W.pend || []).some(d => d.p === p.id)) continue;
     if (p.team >= 0 && isUser(W, W.teams[p.team])) continue;
     const o = ovr(p); if (o < need.min) continue;
     if (joinBlock(W, t, p) && !(t.pl.length >= SQUAD_MAX)) continue;
     if (SPECIES[p.sp].leg && legCount(W, t) >= LEG_MAX) continue;
     const from = p.team >= 0 ? W.teams[p.team] : null;
     if (from && !canLose(W, from, p)) continue;
+    // per allungare la rosa non si svuota quella di un altro: si pesca fra gli svincolati o fra chi è in lista
+    if (from && !need.upgrade && !p.list && from.pl.length <= aiTarget(from) - 2) continue;
     const fee = from ? (p.list || sellerMin(W, p, t)) : 0;
     if (fee > budget) continue;
     const w = wageAsk(W, p, t);
     if (t.pl.length >= SQUAD_MIN && wages + w > cap) continue;
     if (from && from.rep > t.rep + 15 && !p.list) continue;
-    const s = o * 2 - fee * 1.5 - w * 4 - Math.max(0, p.age - 29) * 2 + (p.list ? 2 : 0) + rnd() * 4;
+    const s = o * 2 - fee * feeW - w * 4 * feeW / 1.5 - Math.max(0, p.age - 29) * 2 + (p.list ? 2 : 0) + (!from && !need.upgrade ? 6 : 0) + rnd() * 4;
     if (s > bs) { bs = s; best = { p, fee, w }; }
   }
   if (!best) return;
@@ -141,7 +164,7 @@ function tryBuy(W, t, listed) {
   let fee = Math.round(best.fee * (.85 + rnd() * .3) * 10) / 10;
   let r = evaluateBid(W, t, p, fee);
   if (r.res === 'counter' && r.ask <= budget && rnd() < .65) { fee = r.ask; r = { res: 'ok' }; }
-  if (r.res !== 'ok') { if (fee >= 2 || ovr(p) >= 68) rumour(W, p, t, fee, 'saltato'); return; }
+  if (r.res !== 'ok') { if (ovr(p) >= 72 && rnd() < .5) rumour(W, p, t, fee, 'saltato'); return; }
   // i colpi grossi passano dalle voci: si chiudono (o saltano) la settimana dopo
   if ((fee >= 3 || ovr(p) >= 70) && rnd() < .7 && nextWeekOpen(W)) {
     rumour(W, p, t, fee, 'voce');

@@ -36,7 +36,7 @@ export function startCareer(W, opt) {
   W.user = {
     name: opt.name || 'Allenatore', team: opt.team, rep: opt.rep ?? clamp(W.teams[opt.team].rep - 8, 10, 80), conf: 60, obj: null,
     train: { focus: 'equilibrato', int: 1 }, staff: makeStaffSet(opt.team != null ? W.teams[opt.team].rep : 40),
-    staffMarket: [], kn: Object.fromEntries(REGIONS.map(r => [r, 15])), scoutReg: null, apps: [], hist: [], natType: opt.natType || null, seen: {}
+    since: W.season, staffMarket: [], kn: Object.fromEntries(REGIONS.map(r => [r, 15])), scoutReg: null, apps: [], hist: [], natType: opt.natType || null, seen: {}
   };
   if (opt.team != null) { const t = W.teams[opt.team]; W.user.kn[t.reg] = 70; W.user.scoutReg = t.reg; t.mgr = { n: W.user.name, rep: W.user.rep, user: true }; }
   if (opt.founded) W.user.fnd = opt.team;
@@ -258,7 +258,7 @@ function settle(W, f, r) {
     const me = W.teams[u], op = f.h === u ? A : H, my = f.h === u ? r.hg : r.ag, ot = f.h === u ? r.ag : r.hg;
     const pts = my > ot ? 3 : my === ot ? 1 : 0;
     const exp = clamp(1.35 + (teamOvr(W, me) - teamOvr(W, op)) * .07 + (f.h === u ? .2 : -.2), .3, 2.6);
-    W.user.conf = clamp(W.user.conf + (pts - exp) * 3.2, 0, 100);
+    W.user.conf = clamp(W.user.conf + (pts - exp) * (W.season === (W.user.since ?? 1) ? 2.2 : 3.2), 0, 100);
   }
   if (u != null && (f.h === u || f.a === u)) {
     const me = W.teams[u], my = f.h === u ? r.hg : r.ag, ot = f.h === u ? r.ag : r.hg, op = f.h === u ? A : H;
@@ -372,7 +372,11 @@ function prizes(W, slot, results) {
 // ---------- dirigenza e lavoro ----------
 function boardCheck(W) {
   const u = W.user, s = slotCode(W);
-  if (u.conf < 12 && W.week > 12 && s && s[0] === 'L' && !founderSafe(W)) sack(W, 'La dirigenza ha perso la fiducia nel tuo lavoro.');
+  const t = userTeam(W), L = W.comps[leagueId(t.reg, t.div)];
+  const pos = L ? sortTable(L.tab, L.teams).indexOf(t.id) + 1 : 1;
+  const first = W.season === (u.since ?? 1);
+  // l'esonero a stagione in corso arriva solo con fiducia a terra e classifica lontana dall'obiettivo
+  if (u.conf < 12 && W.week > (first ? 22 : 12) && s && s[0] === 'L' && pos >= (u.obj?.pos ?? 5) + 3 && !founderSafe(W)) sack(W, 'La dirigenza ha perso la fiducia nel tuo lavoro.');
   else if (u.conf < 25) msg(W, 'board', 'La dirigenza è preoccupata', 'I risultati non sono all’altezza delle aspettative. Serve una svolta nelle prossime partite.', null, `warn_${W.season}_${Math.floor(W.week / 8)}`);
 }
 // chi ha fondato il club non può essere esonerato prima della scadenza promessa (tre stagioni)
@@ -442,7 +446,7 @@ export function takeJob(W, tid) {
   const t = W.teams[tid];
   const prev = userTeam(W);
   if (prev) { prev.mgr = { n: personName(), rep: prev.rep }; W.user.hist.push({ s: W.season, team: prev.id, n: prev.n, end: 'dimesso' }); }
-  W.user.team = tid; t.mgr = { n: W.user.name, rep: W.user.rep, user: true };
+  W.user.team = tid; W.user.since = W.season + (W.phase === 'end' ? 1 : 0); t.mgr = { n: W.user.name, rep: W.user.rep, user: true };
   W.user.conf = 55; W.vac = W.vac.filter(v => v.team !== tid);
   W.user.kn[t.reg] = Math.max(W.user.kn[t.reg], 60); W.user.scoutReg = t.reg;
   W.user.staff = makeStaffSet(t.rep);
@@ -620,7 +624,8 @@ export function endSeason(W) {
     W.user.rep = clamp(W.user.rep + (ok ? 4 : -3) + (pos === 1 ? 6 : 0) + (sum.euro.some(e => e.w === u.id) ? 8 : 0), 5, 99);
     W.user.conf = clamp(W.user.conf + (ok ? 20 : -15 - (pos - W.user.obj.pos) * 4), 0, 100);
     W.user.hist.push({ s: W.season, team: u.id, n: u.n, pos, div: u.div, obj: W.user.obj.txt, ok });
-    if (W.user.conf < 22 && !founderSafe(W)) sack(W, `Il ${pos}° posto non basta: l'obiettivo era ${W.user.obj.txt}.`);
+    const firstYear = W.season === (W.user.since ?? 1);
+    if (W.user.conf < 22 && !founderSafe(W) && !(firstYear && pos < W.user.obj.pos + 3)) sack(W, `Il ${pos}° posto non basta: l'obiettivo era ${W.user.obj.txt}.`);
   }
   // esoneri del computer
   for (const reg of REGIONS) for (let d = 0; d < DIVS; d++) {
@@ -678,8 +683,9 @@ export function endSeason(W) {
     for (const id of (t.yth || []).slice()) {
       const p = W.players[id]; if (!p) continue;
       if (p.age >= 18 && !isU) {
-        const worst = t.pl.map(x => W.players[x]).sort((a, b) => ovr(a) - ovr(b))[0];
-        if (t.pl.length < aiTarget(t) || (worst && ovr(p) >= ovr(worst) - 4)) {
+        // promosso solo se serve o se vale almeno quanto la metà bassa della rosa
+        const sq = t.pl.map(x => W.players[x]).sort((a, b) => ovr(a) - ovr(b)), worst = sq[0], mid = sq[Math.floor(sq.length / 2)];
+        if (t.pl.length < SQUAD_START || (mid && ovr(p) >= ovr(mid) - 6 && (t.pl.length < aiTarget(t) || ovr(p) > ovr(worst) + 2))) {
           if (t.pl.length >= aiTarget(t)) moveTo(W, worst, null, 0, 0, 0);
           t.yth = t.yth.filter(x => x !== id); t.pl.push(id); p.yt = 0; p.con = { w: askWage(p, t.rep), y: 3 };
         }
@@ -687,7 +693,7 @@ export function endSeason(W) {
       }
     }
     const q = isU && W.user.staff.giov ? W.user.staff.giov.st - 3 : 0;
-    t.yth = (t.yth || []).concat(makeYouth(W, t, Math.max(isU ? 2 : 0, Math.min(ri(1, 2) + (t.fac.yo >= 4 ? 1 : 0) + (t.fac.yo >= 2 && rnd() < .5 ? 1 : 0), 6 - (t.yth || []).length)), q));
+    t.yth = (t.yth || []).concat(makeYouth(W, t, Math.max(isU ? 2 : 1, Math.min(ri(0, 1) + (t.fac.yo >= 3 ? 1 : 0) + (t.fac.yo >= 5 && rnd() < .5 ? 1 : 0), 6 - (t.yth || []).length)), q));
     if (isU) {
       msg(W, 'youth', 'Nuovi arrivi nelle giovanili', `Sono arrivati ${t.yth.slice(-4).map(id => pname(W, id)).join(', ')}. Li trovi nella sezione Giovanili.`);
       const wk = t.yth.slice(-4).map(id => W.players[id]).filter(p => p && p.pot >= 11);

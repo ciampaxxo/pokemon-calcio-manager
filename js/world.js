@@ -44,9 +44,12 @@ export function attrs(p) {
   }
   return o;
 }
+// scala con gli estremi compressi: sopra 80 e sotto 30 ogni punto vale la metà,
+// così i fuoriclasse restano rari (90 e oltre) e i più deboli non scendono a una cifra
+const soft = x => x > 80 ? 80 + (x - 80) * .5 : x < 30 ? 30 - (30 - x) * .5 : x;
 export function ovrAt(p, role) {
   const sp = SPECIES[p.sp];
-  return Math.round(clamp(roleOvr(attrs(p), role) * roleFit(sp.role, sp.role2, role), 1, 99));
+  return Math.round(clamp(soft(roleOvr(attrs(p), role) * roleFit(sp.role, sp.role2, role)), 1, 99));
 }
 export const natRole = p => SPECIES[p.sp].role;
 export const ovr = p => ovrAt(p, natRole(p));
@@ -57,7 +60,7 @@ export function value(p) {
   return Math.max(.05, Math.round(Math.pow(Math.max(o - 38, 1) / 10, 2.7) * af * pf * 10) / 10);
 }
 export function askWage(p, rep = 50) {
-  return Math.max(.02, Math.round((value(p) * .06 + .03) * (0.8 + rep / 250) * 100) / 100);
+  return Math.max(.02, Math.round((value(p) * .09 + .03) * (0.8 + rep / 250) * 100) / 100);
 }
 
 export function makePlayer(W, sp, age, opts = {}) {
@@ -170,7 +173,7 @@ export function makeYouth(W, team, n, qual = 0) {
   for (let i = 0; i < n; i++) {
     const role = pick(['POR', 'DC', 'DC', 'TER', 'MED', 'CC', 'CC', 'TRQ', 'ALA', 'ATT', 'ATT']);
     const age = ri(15, 17);
-    const sp = pickSpecies(role, 36 + team.fac.yo * 3 + qual * 2 + gauss() * 5, age, team.reg, C);
+    const sp = pickSpecies(role, 33 + team.fac.yo * 2.5 + qual * 2 + gauss() * 5, age, team.reg, C);
     const p = makePlayer(W, sp, age, { reg: team.reg, rep: 10 });
     p.pot = Math.round(clamp(5 + gauss() * 3 + team.fac.yo + qual, 1, 14));
     p.team = team.id; p.yt = 1; p.con = { w: .02, y: 3 };
