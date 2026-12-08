@@ -74,7 +74,7 @@ export class Match {
     this.st = { poss: [0, 0], sh: [0, 0], sot: [0, 0], cor: [0, 0], fou: [0, 0], yc: [0, 0], rc: [0, 0], off: [0, 0] };
     this.rt = {}; this.played = {};
     for (const s of this.s) for (const x of s.on) { this.rt[x.id] = 6.2; this.played[x.id] = 0; }
-    this.goals = []; this.cards = []; this.inj = [];
+    this.goals = []; this.cards = []; this.inj = []; this.trace = [];
     this.done = false; this.htDone = false;
     this.ball = rnd() < .5 ? 0 : 1; this.zone = 1; // zona di chi attacca: 0 impostazione, 1 centrocampo, 2 trequarti, 3 area
     this.calc();
@@ -118,13 +118,17 @@ export class Match {
   pickAssist(s, not) { const c = s.on.filter(x => x !== not && x.role !== 'POR'); return c.length ? wpick(c, c.map(x => AST_W[x.role] * x.a.PAS ** 1.5)) : null; }
   gkOf(s) { return s.on.find(x => x.role === 'POR') || s.on.reduce((a, b) => (a.a.PAR > b.a.PAR ? a : b), s.on[0]); }
   rate(x, d) { if (x && this.rt[x.id] != null) this.rt[x.id] += d; }
+  // azioni per il campo della diretta: k = squadra in possesso dopo l'azione, z = sua zona (0-3).
+  // Solo grafica: le scelte casuali usano Math.random per non toccare il risultato.
+  tr(t, k, a, b, x) { if (this.o.trace) this.trace.push({ t, k, a: a ? a.id : null, b: b ? b.id : null, m: this.min, g: [this.g[0], this.g[1]], ...x }); }
+  vis(s, line) { if (!this.o.trace) return null; const c = s.on.filter(x => LINE[x.role] === line); const l = c.length ? c : s.on.filter(x => x.role !== 'POR'); return l[Math.floor(Math.random() * l.length)] || s.on[0]; }
   flip(zone) { this.ball = 1 - this.ball; this.zone = zone; }
   n(x) { return pname(this.W, x.id); }
 
   step() {
     if (this.done) return;
     this.min++;
-    if (this.min === this.half + 1 && !this.htDone) { this.htDone = true; this.say(-1, 'ht', `Fine primo tempo: ${this.g[0]}-${this.g[1]}.`); this.ai(0, true); this.ai(1, true); }
+    if (this.min === this.half + 1 && !this.htDone) { this.htDone = true; this.say(-1, 'ht', `Fine primo tempo: ${this.g[0]}-${this.g[1]}.`); this.ai(0, true); this.ai(1, true); this.tr('ko', this.ball, null, null, { z: 1, ht: 1 }); }
     if (this.min % 5 === 0) this.calc();
     this.st.poss[this.ball]++;
     for (const s of this.s) for (const x of s.on) this.played[x.id] = (this.played[x.id] || 0) + 1;
@@ -133,7 +137,7 @@ export class Match {
     // contesa a centrocampo
     const S = this.s[this.ball], O = this.s[1 - this.ball];
     const keep = S.midA * (1 + .05 * (1 - S.tac.tempo)), win = O.midD * (1 + .05 * (O.tac.press - 1)) * (STYLES[O.tac.style] || STYLES.equilibrato).press;
-    if (rnd() < clamp(CFG.flip + (win - keep) / 140, .12, .55)) this.flip(1);
+    if (rnd() < clamp(CFG.flip + (win - keep) / 140, .12, .55)) { this.flip(1); this.tr('tackle', O.k, this.vis(O, 'C'), null, { z: 1 }); }
     // stanchezza
     for (const s of this.s) {
       const f = CFG.fatigue * (1 + .15 * (s.tac.press - 1) + .08 * (s.tac.tempo - 1)) * ((STYLES[s.tac.style] || STYLES.equilibrato).press > 1 ? 1.12 : 1);
@@ -148,16 +152,16 @@ export class Match {
     if (!S.on.length || !O.on.length) return;
     if (this.zone === 0) { // impostazione dalla difesa
       const p = clamp(CFG.build + (S.build - O.press) / 200, .5, .95);
-      if (rnd() < p) this.zone = 1;
-      else { const w = this.pickAtt(O); this.rate(w, .05); if (this.log) this.say(1 - k, 'int', `${this.n(w)} intercetta un passaggio in uscita di ${S.team.n}!`); this.flip(2); }
+      if (rnd() < p) { this.zone = 1; this.tr('pass', k, this.vis(S, 'D'), this.vis(S, 'C'), { z: 1 }); }
+      else { const w = this.pickAtt(O); this.rate(w, .05); if (this.log) this.say(1 - k, 'int', `${this.n(w)} intercetta un passaggio in uscita di ${S.team.n}!`); this.flip(2); this.tr('int', 1 - k, w, null, { z: 2 }); }
       return;
     }
     if (this.zone === 1) { // centrocampo
       const a = this.pickMid(S), d = this.pickMid(O);
       const av = this.ea(a, 'PAS', 'pass') * .6 + this.ea(a, 'DRI', 'drib') * .4, dv = this.ea(d, 'DIF', 'tack') * .6 + this.ea(d, 'FIS') * .4;
       const p = clamp(CFG.midBase + (av * S.attM - dv * O.defM) / 100 + .04 * (S.tac.tempo - 1), .25, .8);
-      if (rnd() < p) { this.zone = 2; this.rate(a, .03); if (this.log && rnd() < .25) this.say(k, 'pass', `${this.n(a)} verticalizza per ${S.team.n}.`); }
-      else { this.rate(d, .04); if (rnd() < CFG.foul * .7) return this.foul(O, S, d, false); this.flip(1); }
+      if (rnd() < p) { this.zone = 2; this.rate(a, .03); this.tr('pass', k, a, this.vis(S, 'A'), { z: 2 }); if (this.log && rnd() < .25) this.say(k, 'pass', `${this.n(a)} verticalizza per ${S.team.n}.`); }
+      else { this.rate(d, .04); if (rnd() < CFG.foul * .7) return this.foul(O, S, d, false); this.flip(1); this.tr('tackle', 1 - k, d, a, { z: 1 }); }
       return;
     }
     if (this.zone === 2) { // trequarti: uno contro uno o cross
@@ -168,39 +172,49 @@ export class Match {
       const p = clamp(CFG.thirdBase + (av - dv) / 90 + .05 * O.lineHigh, .15, .75);
       if (rnd() < p) {
         this.zone = 3; this.rate(a, .08);
-        if (this.log) this.say(k, 'drib', rnd() < CFG.cross ? `Cross dalla fascia di ${this.n(a)}...` : `${this.n(a)} salta ${this.n(d)} ed entra in area!`);
+        const cr = this.log ? rnd() < CFG.cross : Math.random() < CFG.cross;
+        this.tr(cr ? 'cross' : 'drib', k, a, d, { z: 3 });
+        if (this.log) this.say(k, 'drib', cr ? `Cross dalla fascia di ${this.n(a)}...` : `${this.n(a)} salta ${this.n(d)} ed entra in area!`);
         this.shot(S, O, a);
       } else {
         this.rate(d, .06);
         if (rnd() < CFG.foul) return this.foul(O, S, d, true);
-        if (rnd() < .25) { this.st.cor[k]++; if (this.log) this.say(k, 'cor', `${this.n(d)} spazza in angolo.`); if (rnd() < .3) return this.shot(S, O, null, 'cor'); }
-        this.flip(0);
+        if (rnd() < .25) { this.st.cor[k]++; this.tr('corner', k, d, null, { z: 3 }); if (this.log) this.say(k, 'cor', `${this.n(d)} spazza in angolo.`); if (rnd() < .3) return this.shot(S, O, null, 'cor'); }
+        this.flip(0); this.tr('tackle', 1 - k, d, a, { z: 0 });
       }
       return;
     }
     this.shot(S, O, null);
   }
+  // fine di un'azione da tiro: il pallone passa a chi difendeva (rimessa o presa del portiere)
+  after(k, gk, r) { if (!this.o.trace) return; if (r === 'x') r = this.trace.at(-1)?.r; this.tr('restart', 1 - k, r === 'save' ? gk : this.vis(this.s[1 - k], 'D'), null, { z: 0, r }); }
   shot(S, O, creator, how = '') {
     const k = S.k, sh = this.pickShooter(S), gk = this.gkOf(O);
     if (!sh || !gk) return;
     const as = creator && creator !== sh ? creator : (rnd() < .65 ? this.pickAssist(S, sh) : null);
     this.st.sh[k]++;
+    if (as && how !== 'cor') this.tr('pass', k, as, sh, { z: 3 });
     const sv = this.ea(sh, 'TIR', 'shot') * S.attM;
     const acc = clamp(CFG.acc + (sv - 50) / 200 - (how === 'cor' ? .08 : 0), .15, .85);
     if (rnd() < acc) {
       this.st.sot[k]++;
       const gv = this.ea(gk, 'PAR', 'gk') * O.defM;
       const conv = clamp((CFG.conv * (1 + .08 * O.lineHigh) / O.cover) + (sv - gv) / 150, .08, .7) * typeMul(sh.ty[0], gk.ty);
-      if (rnd() < conv) return this.goal(S, O, sh, as, how);
+      if (rnd() < conv) { this.tr('shot', k, sh, gk, { z: 3, r: 'goal', how }); return this.goal(S, O, sh, as, how); }
+      this.tr('shot', k, sh, gk, { z: 3, r: 'save', how });
       this.rate(gk, .3); this.rate(sh, .05);
       if (rnd() < .3) this.st.cor[k]++;
       if (this.log) this.say(k, 'save', pick([`Tiro di ${this.n(sh)}: parata di ${this.n(gk)}!`, `${this.n(gk)} vola e devia la conclusione di ${this.n(sh)}.`, `Colpo di testa di ${this.n(sh)}, blocca ${this.n(gk)}.`]));
     } else {
       this.rate(sh, -.04);
-      if (rnd() < .4) { if (rnd() < .4) this.st.cor[k]++; if (this.log) this.say(k, 'blk', `La conclusione di ${this.n(sh)} viene murata.`); }
-      else if (this.log) this.say(k, 'miss', rnd() < .1 ? `${this.n(sh)} colpisce il palo!` : pick([`${this.n(sh)} calcia alto.`, `Occasione per ${S.team.n}: ${this.n(sh)} manda fuori di poco.`, `Diagonale di ${this.n(sh)}, a lato.`]));
+      if (rnd() < .4) { this.tr('shot', k, sh, this.vis(O, 'D'), { z: 3, r: 'block', how }); if (rnd() < .4) this.st.cor[k]++; if (this.log) this.say(k, 'blk', `La conclusione di ${this.n(sh)} viene murata.`); }
+      else {
+        const post = this.log ? rnd() < .1 : Math.random() < .1;
+        this.tr('shot', k, sh, gk, { z: 3, r: post ? 'post' : 'miss', how });
+        if (this.log) this.say(k, 'miss', post ? `${this.n(sh)} colpisce il palo!` : pick([`${this.n(sh)} calcia alto.`, `Occasione per ${S.team.n}: ${this.n(sh)} manda fuori di poco.`, `Diagonale di ${this.n(sh)}, a lato.`]));
+      }
     }
-    this.flip(0);
+    this.flip(0); this.after(k, gk, 'x');
   }
   goal(S, O, sh, as, how) {
     const k = S.k;
@@ -213,13 +227,16 @@ export class Match {
       : how === 'fk' ? `GOL su punizione di ${this.n(sh)}! ${sc}`
         : `GOL! ${this.n(sh)} segna per ${S.team.n}` + (as ? ` su assist di ${this.n(as)}` : '') + `. ${sc}`;
     this.say(k, 'goal', txt, { id: sh.id });
+    this.tr('goal', k, sh, as, { z: 3, how });
     this.ball = 1 - k; this.zone = 1;
+    this.tr('ko', 1 - k, null, null, { z: 1 });
     this.ai(0, false, true); this.ai(1, false, true);
   }
   foul(D, S, f, dangerous) {
     const k = D.k;
     this.st.fou[k]++;
     if (!f) f = this.pickDef(D);
+    this.tr('foul', S.k, f, null, { z: dangerous ? 2 : 1 });
     if (rnd() < CFG.yellow * (f.yc ? .2 : 1)) this.card(D, f, rnd() < CFG.red);
     if (rnd() < .03) this.injury(S);
     if (dangerous && rnd() < CFG.pen) { // rigore
@@ -227,7 +244,8 @@ export class Match {
       if (!tk || !gk) return;
       this.st.sh[S.k]++;
       this.say(S.k, 'pen', `Rigore per ${S.team.n}! Sul dischetto ${this.n(tk)}.`);
-      if (rnd() < clamp(.74 + (tk.a.TIR - gk.a.PAR) / 300, .55, .9)) { this.st.sot[S.k]++; return this.goal(S, D, tk, null, 'pen'); }
+      if (rnd() < clamp(.74 + (tk.a.TIR - gk.a.PAR) / 300, .55, .9)) { this.st.sot[S.k]++; this.tr('shot', S.k, tk, gk, { z: 3, r: 'goal', how: 'pen' }); return this.goal(S, D, tk, null, 'pen'); }
+      this.tr('shot', S.k, tk, gk, { z: 3, r: 'save', how: 'pen' }); this.after(S.k, gk, 'save');
       this.rate(gk, .6); this.rate(tk, -.4);
       this.say(S.k, 'pen', `${this.n(gk)} para il rigore di ${this.n(tk)}!`);
       return this.flip(0);
@@ -236,7 +254,8 @@ export class Match {
       const tk = S.on.find(x => x.id === S.tac.fk) || this.pickShooter(S), gk = this.gkOf(D);
       if (!tk || !gk) return;
       this.st.sh[S.k]++;
-      if (rnd() < clamp(.07 * this.ea(tk, 'TIR', 'shot') / Math.max(30, gk.a.PAR) * 1.2, .02, .15)) { this.st.sot[S.k]++; return this.goal(S, D, tk, null, 'fk'); }
+      if (rnd() < clamp(.07 * this.ea(tk, 'TIR', 'shot') / Math.max(30, gk.a.PAR) * 1.2, .02, .15)) { this.st.sot[S.k]++; this.tr('shot', S.k, tk, gk, { z: 2, r: 'goal', how: 'fk' }); return this.goal(S, D, tk, null, 'fk'); }
+      this.tr('shot', S.k, tk, gk, { z: 2, r: 'miss', how: 'fk' }); this.after(S.k, gk, 'miss');
       if (this.log) this.say(S.k, 'fk', `Punizione di ${this.n(tk)}: palla di poco sopra la traversa.`);
       return this.flip(0);
     }
@@ -246,11 +265,11 @@ export class Match {
     const k = D.k;
     if (!D.on.includes(x)) return;
     if (!red) {
-      x.yc++; this.st.yc[k]++; this.rate(x, -.3);
+      x.yc++; this.st.yc[k]++; this.rate(x, -.3); this.tr('card', 1 - k, x, null, { c: x.yc >= 2 ? 'r' : 'y' });
       this.cards.push({ id: x.id, c: 'y' });
       if (x.yc < 2) { this.say(k, 'yc', `Cartellino giallo per ${this.n(x)}.`, { id: x.id }); return; }
     }
-    this.st.rc[k]++; this.rate(x, -1.2);
+    this.st.rc[k]++; this.rate(x, -1.2); if (red) this.tr('card', 1 - k, x, null, { c: 'r' });
     this.cards.push({ id: x.id, c: 'r' });
     D.on = D.on.filter(y => y !== x); D.off.push(x.id);
     this.say(k, 'red', `Cartellino rosso per ${this.n(x)}! ${D.team.n} in ${D.on.length}.`, { id: x.id });
