@@ -65,7 +65,7 @@ export const ROLES = ['POR', 'DC', 'TER', 'MED', 'CC', 'TRQ', 'ALA', 'ATT'];
 export const ROLE_NAME = { POR: 'Portiere', DC: 'Difensore centrale', TER: 'Terzino', MED: 'Mediano', CC: 'Centrocampista', TRQ: 'Trequartista', ALA: 'Ala', ATT: 'Attaccante' };
 export const ROLE_LINE = { POR: 'P', DC: 'D', TER: 'D', MED: 'C', CC: 'C', TRQ: 'C', ALA: 'A', ATT: 'A' };
 // quota di specie per ruolo naturale: i portieri sono pochi
-export const ROLE_SHARE = { POR: .07, DC: .15, TER: .14, MED: .12, CC: .14, TRQ: .10, ALA: .13, ATT: .15 };
+export const ROLE_SHARE = { POR: .12, DC: .17, TER: .13, MED: .09, CC: .13, TRQ: .09, ALA: .13, ATT: .14 };
 
 // Attributi calcistici
 export const ATTR = ['VEL', 'FIS', 'RES', 'TIR', 'PAS', 'DRI', 'DIF', 'PAR'];
@@ -129,9 +129,9 @@ function baseAttrs(p) {
   return a;
 }
 export function roleScore(a, r) { let s = 0; for (const [k, w] of Object.entries(ROLE_W[r])) s += a[k] * w; return s; }
-// normalizzazione per ruolo: la mediana delle specie di quel ruolo vale 60, il 90° percentile 80
+// normalizzazione per ruolo (vedi initSpecies)
 export const ROLE_NORM = {};
-export function roleOvr(a, r) { const n = ROLE_NORM[r]; return 60 + (roleScore(a, r) - n.m) / n.s * 20; }
+export function roleOvr(a, r) { const n = ROLE_NORM[r]; return 35 + (roleScore(a, r) - n.lo) / n.s * 45; }
 
 export function initSpecies(list, sprites) {
   SPECIES = list.map((p, i) => ({ ...p, id: i, a: baseAttrs(p) }));
@@ -145,21 +145,28 @@ export function initSpecies(list, sprites) {
     stat[r] = { m, sd };
   }
   const z = SPECIES.map(p => Object.fromEntries(ROLES.map(r => [r, (roleScore(p.a, r) - avg(p.a) - stat[r].m) / stat[r].sd])));
-  const cap = Object.fromEntries(ROLES.map(r => [r, Math.round(ROLE_SHARE[r] * SPECIES.length)]));
-  const pairs = [];
-  SPECIES.forEach((p, i) => ROLES.forEach(r => pairs.push([z[i][r], i, r])));
-  pairs.sort((x, y) => y[0] - x[0]);
-  const used = {}; for (const r of ROLES) used[r] = 0;
-  for (const [, i, r] of pairs) {
-    const p = SPECIES[i];
-    if (p.role || used[r] >= cap[r]) continue;
-    p.role = r; used[r]++;
+  // quote per ruolo calcolate a parte per le forme forti (uniche) e per quelle deboli (con copie):
+  // così ogni divisione trova portieri, difensori e attaccanti
+  const tier = p => p.leg || (p.bst || 0) >= 400 ? 1 : 0;
+  for (const tr of [1, 0]) {
+    const group = SPECIES.filter(p => tier(p) === tr);
+    const cap = Object.fromEntries(ROLES.map(r => [r, Math.round(ROLE_SHARE[r] * group.length)]));
+    const pairs = [];
+    group.forEach(p => ROLES.forEach(r => pairs.push([z[p.id][r], p.id, r])));
+    pairs.sort((x, y) => y[0] - x[0]);
+    const used = {}; for (const r of ROLES) used[r] = 0;
+    for (const [, i, r] of pairs) {
+      const p = SPECIES[i];
+      if (p.role || used[r] >= cap[r]) continue;
+      p.role = r; used[r]++;
+    }
   }
   for (const p of SPECIES) if (!p.role) p.role = ROLES.slice().sort((x, y) => z[p.id][y] - z[p.id][x])[0];
+  // valutazione lineare per ruolo: tra le forme non leggendarie il 10° percentile vale 35, il 90° vale 80
   for (const r of ROLES) {
-    const v = SPECIES.filter(p => p.role === r && !p.leg && p.sg === 3).map(p => roleScore(p.a, r)).sort((x, y) => x - y);
-    const m = v[Math.floor(v.length * .35)], q = v[Math.floor(v.length * .9)];
-    ROLE_NORM[r] = { m, s: Math.max(9, q - m) };
+    const v = SPECIES.filter(p => p.role === r && !p.leg).map(p => roleScore(p.a, r)).sort((x, y) => x - y);
+    const lo = v[Math.floor(v.length * .1)], hi = v[Math.floor(v.length * .9)];
+    ROLE_NORM[r] = { lo, s: Math.max(5, hi - lo) };
   }
   for (const p of SPECIES) {
     const order = ROLES.filter(r => r !== p.role && r !== 'POR' && p.role !== 'POR').sort((x, y) => z[p.id][y] - z[p.id][x]);

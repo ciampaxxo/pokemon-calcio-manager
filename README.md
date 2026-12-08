@@ -5,14 +5,14 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
 ## Modalità
 
 **Carriera (principale)**
-- 4 campionati regionali (Kanto, Hoenn, Sinnoh, Galar), ognuno con 3 divisioni da 10 squadre: 120 club.
+- 4 campionati regionali (Kanto, Hoenn, Sinnoh, Galar), ognuno con 4 divisioni da 10 squadre: 160 club, con rose da 15 giocatori al massimo.
   I Pokémon delle altre regioni giocano nel campionato più vicino: Johto con Kanto, Alola con Hoenn, Unima con Sinnoh, Kalos e Paldea con Galar.
-- Rarità: ogni linea evolutiva ha un tetto di copie nel mondo, più basso quanto più è forte (pochi Garchomp, molti Bidoof).
-  I giovani sono soprattutto forme non evolute, scelte per quello che diventeranno.
-- I leggendari sono unici: ne esiste un solo esemplare per ciascuno. All'inizio ce n'è circa uno ogni quattro club; gli altri, e quelli che si ritirano, possono comparire negli anni nelle giovanili.
+- Ogni forma è un Pokémon a sé e non ci sono evoluzioni. Le forme con BST di almeno 400 (statistiche di Pokémon Essentials) sono uniche: un solo esemplare al mondo. Quando uno di loro si ritira, la stessa specie torna da giovanissima nelle giovanili di un club.
+  Le forme più deboli (BST sotto 400) hanno più copie e popolano soprattutto le divisioni inferiori.
+- Anche i leggendari sono unici, e ogni club ne può avere al massimo 2. All'inizio ce n'è circa uno ogni quattro club; gli altri possono comparire negli anni nelle giovanili.
 - Ogni stagione si giocano:
   - 18 giornate di campionato, con 2 promozioni e 2 retrocessioni fra una divisione e l'altra;
-  - le coppe nazionali, con la prima divisione e le prime 6 della seconda;
+  - le coppe nazionali alla Copa del Rey: tutti i 40 club della regione, gare secche, sorteggio libero fra le divisioni, in casa la squadra di divisione più bassa (turno preliminare fra le 16 più deboli, poi sedicesimi);
   - la Lega dei Campioni e la Coppa delle Regioni: 16 squadre ciascuna, 4 gironi, poi quarti e semifinali andata e ritorno e finale secca;
   - la Coppa dei Tipi: 18 nazionali, una per ogni tipo principale.
 - Da gestire:
@@ -21,7 +21,7 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
   - rinnovi, cessioni, finanze, strutture e sponsor;
   - fiducia della dirigenza, esoneri e offerte di lavoro.
 - Le partite si giocano in diretta, con cambi e tattica a gara in corso, oppure si simulano.
-- I Pokémon crescono, invecchiano e si evolvono.
+- I Pokémon crescono in allenamento e invecchiano. Squalifiche dopo 6 gialli o un rosso (una giornata), infortuni brevi: 15 giocatori bastano per una stagione.
 
 **Draft (secondaria)**
 - 11 turni: a ogni turno scegli un Pokémon fra tre e lo metti in un posto del modulo.
@@ -30,7 +30,7 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
 
 ## Dati
 
-Statistiche e sprite vengono dal progetto Pokérole Companion (`dati.json`, `sprite.json`) e si convertono con:
+Statistiche e sprite vengono dal progetto Pokérole Companion (`dati.json`, `sprite.json`); il BST di ogni forma viene dai file PBS di Pokémon Essentials in `tools/pbs/`. Si convertono con:
 
 ```
 python3 tools/build-data.py ../Pokerole-Companion-app/dati.json ../Pokerole-Companion-app/sprite.json
@@ -56,7 +56,7 @@ Poi apri `http://localhost:8000`. I salvataggi restano nel browser (IndexedDB) e
 node tests/world.test.mjs      # generazione del mondo
 node tests/engine.test.mjs 1200  # taratura del motore partita
 node tests/season.test.mjs 2   # due stagioni complete simulate
-node tests/rarity.test.mjs     # tetti di rarità e leggendari unici
+node tests/rarity.test.mjs     # forme uniche, copie, rose da 15, massimo 2 leggendari per club
 ```
 
 ## Struttura

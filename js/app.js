@@ -1,7 +1,7 @@
 // Avvio, navigazione, nuova carriera, avanzamento delle settimane.
 import { initSpecies, SPECIES, REGIONS, spriteURL } from './data.js';
 import { seed, rnd } from './rng.js';
-import { makeWorld, teamOvr, DIV_NAME } from './world.js';
+import { makeWorld, teamOvr, DIV_NAME, DIVS } from './world.js';
 import { team, slotLabel, windowOpen, leagueId, sortTable } from './comps.js';
 import { startCareer, prepareSlot, runSlot, newSeason, userTeam, slotCode } from './season.js';
 import * as store from './store.js';
@@ -94,7 +94,7 @@ function wizardView() {
     const rows = ids.map(id => W.teams[id]).sort((a, b) => teamOvr(W, b) - teamOvr(W, a));
     body = `<h2>Scegli la tua squadra</h2>
       <div class="row">${REGIONS.map(r => `<button class="btn sm ${r === z.reg ? 'pri' : ''}" data-act="wizReg" data-r="${r}">${r}</button>`).join('')}</div>
-      <div class="row">${DIV_NAME.map((d, i) => `<button class="btn sm ${i === z.div ? 'pri' : ''}" data-act="wizDiv" data-d="${i}">${d}</button>`).join('')}</div>
+      <div class="row">${DIV_NAME.slice(0, DIVS).map((d, i) => `<button class="btn sm ${i === z.div ? 'pri' : ''}" data-act="wizDiv" data-d="${i}">${d}</button>`).join('')}</div>
       <div class="grid g3">${rows.map((t, i) => `<button class="card" data-act="wizTeam" data-id="${t.id}" style="text-align:left;cursor:pointer;${z.team === t.id ? 'border-color:var(--acc);background:#1d1a08' : ''}">
         <div class="row">${crest(t, 40)}<div><h3>${esc(t.n)}</h3><span class="mut">${esc(t.city)} · stadio da ${t.stad.toLocaleString('it-IT')}</span></div></div>
         <div class="row sp" style="margin-top:8px"><span>Forza <b class="num">${teamOvr(W, t)}</b> · ${i + 1}ª</span><span>Budget <b>${money(t.bal)}</b></span></div>
@@ -106,7 +106,7 @@ function wizardView() {
     const rank = W.regions[t.reg].divs[t.div].slice().sort((a, b) => teamOvr(W, W.teams[b]) - teamOvr(W, W.teams[a])).indexOf(t.id) + 1;
     body = `<h2>Pronto per la firma</h2>
       <div class="card row">${crest(t, 64)}<div><h2>${esc(t.n)}</h2><p class="mut" style="margin:4px 0">${DIV_NAME[t.div]} di ${t.reg} · forza ${teamOvr(W, t)} (${rank}ª del girone) · budget ${money(t.bal)}</p><p style="margin:0">Allenatore: <b>${esc(z.name)}</b></p></div></div>
-      <p class="mut">Ogni stagione: 18 giornate di campionato, la coppa nazionale per i club di prima divisione e le migliori sei della seconda, le coppe internazionali per chi si qualifica e, a fine stagione, la Coppa dei Tipi fra nazionali.</p>
+      <p class="mut">Ogni stagione: 18 giornate di campionato, la coppa nazionale aperta a tutti i 40 club della regione, le coppe internazionali per chi si qualifica e, a fine stagione, la Coppa dei Tipi fra nazionali.</p>
       <div class="row"><button class="btn pri" data-act="wizGo">Inizia la carriera</button><button class="btn ghost" data-act="wizBack">Indietro</button></div>`;
   }
   return `<div class="main" style="max-width:1100px;margin:auto">${head}${body}</div>`;

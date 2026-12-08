@@ -261,7 +261,7 @@ export class Match {
     if (!s.on.length) return;
     const x = pick(s.on);
     if (x.hurt) return;
-    const w = rnd() < .6 ? ri(1, 2) : rnd() < .85 ? ri(3, 5) : ri(6, 12);
+    const w = rnd() < .65 ? 1 : rnd() < .75 ? ri(2, 3) : ri(4, 6);
     x.hurt = true;
     this.inj.push({ id: x.id, w });
     this.say(s.k, 'inj', `${this.n(x)} si fa male e chiede il cambio.`, { id: x.id });

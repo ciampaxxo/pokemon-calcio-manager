@@ -11,8 +11,8 @@ export const leagueId = (reg, d) => 'L:' + reg + ':' + d;
 
 export function buildCalendar() {
   return ['P1', 'P2', 'P3', 'P4',
-    'L1', 'L2', 'E1', 'L3', 'L4', 'C1', 'E2', 'L5', 'L6', 'E3', 'L7', 'L8', 'E4', 'L9', 'C2', 'L10', 'E5', 'L11', 'L12', 'E6',
-    'L13', 'L14', 'E7', 'L15', 'E8', 'C3', 'L16', 'E9', 'L17', 'E10', 'L18', 'C4', 'E11',
+    'L1', 'L2', 'C1', 'E1', 'L3', 'L4', 'C2', 'E2', 'L5', 'L6', 'E3', 'L7', 'C3', 'L8', 'E4', 'L9', 'L10', 'E5', 'L11', 'C4', 'L12', 'E6',
+    'L13', 'L14', 'E7', 'L15', 'E8', 'C5', 'L16', 'E9', 'L17', 'E10', 'L18', 'C6', 'E11',
     'T1', 'T2', 'T3', 'T4', 'T5', 'T6'];
 }
 export function slotLabel(s) {
@@ -20,14 +20,18 @@ export function slotLabel(s) {
   switch (s[0]) {
     case 'P': return `Precampionato, settimana ${n}`;
     case 'L': return `Campionato, giornata ${n}`;
-    case 'C': return ['Coppa nazionale, ottavi', 'Coppa nazionale, quarti', 'Coppa nazionale, semifinali', 'Coppa nazionale, finale'][n - 1];
+    case 'C': return 'Coppa nazionale, ' + CUP_ROUNDS[n - 1].toLowerCase();
     case 'E': return n <= 6 ? `Coppe internazionali, gironi ${n}ª giornata` : ['Quarti (andata)', 'Quarti (ritorno)', 'Semifinali (andata)', 'Semifinali (ritorno)', 'Finale'][n - 7] + ' delle coppe internazionali';
     case 'T': return n <= 3 ? `Coppa dei Tipi, gironi ${n}ª giornata` : ['Coppa dei Tipi, quarti', 'Coppa dei Tipi, semifinali', 'Coppa dei Tipi, finale'][n - 4];
   }
   return s;
 }
 // finestre di mercato: precampionato e mercato invernale
-export const windowOpen = W => { const s = W.calendar[W.week]; return W.phase === 'pre' || (s && ['C2', 'L10', 'E5', 'L11'].includes(s)); };
+export const windowOpen = W => { const s = W.calendar[W.week]; return W.phase === 'pre' || (s && ['L9', 'L10', 'E5', 'L11'].includes(s)); };
+// coppa nazionale alla Copa del Rey: tutti i 40 club della regione, gara secca, sorteggio libero fra le divisioni;
+// gioca in casa la squadra di divisione più bassa. Turno preliminare fra le 16 più deboli, poi dai sedicesimi.
+export const CUP_ROUNDS = ['Turno preliminare', 'Sedicesimi', 'Ottavi', 'Quarti', 'Semifinali', 'Finale'];
+export const CUP_BYES = 24;
 
 export function team(W, id) { return id >= 1000 ? W.nat[id - 1000] : W.teams[id]; }
 
@@ -71,10 +75,8 @@ export function computeQual(W) {
     const order = L ? sortTable(L.tab, L.teams) : W.regions[reg].divs[0].slice().sort((a, b) => W.teams[b].rep - W.teams[a].rep);
     const pts = id => L ? (L.tab[id] || emptyRow()).pts : W.teams[id].rep;
     orders.push([order, pts]);
-    // coppa nazionale: tutta la prima divisione + le prime 6 della seconda
-    const L2 = W.comps[leagueId(reg, 1)];
-    const o2 = L2 ? sortTable(L2.tab, L2.teams) : W.regions[reg].divs[1].slice().sort((a, b) => W.teams[b].rep - W.teams[a].rep);
-    q.cup[reg] = [...order, ...o2.slice(0, 6)];
+    // coppa nazionale: tutti i club, in ordine di divisione e di classifica (le ultime 16 fanno il preliminare)
+    q.cup[reg] = W.regions[reg].divs.flatMap((ids, d) => { const L = W.comps[leagueId(reg, d)]; return L ? sortTable(L.tab, ids.filter(id => L.tab[id])).concat(ids.filter(id => !L.tab[id])) : ids.slice().sort((a, b) => W.teams[b].rep - W.teams[a].rep); });
   }
   // si scorre la classifica posizione per posizione: a parità di posizione passa chi ha più punti
   const byPos = [];
@@ -93,14 +95,23 @@ export function setupComps(W, q) {
       const ids = W.regions[reg].divs[d];
       W.comps[leagueId(reg, d)] = { id: leagueId(reg, d), t: 'L', n: `${DIV_NAME[d]} di ${reg}`, reg, div: d, teams: ids.slice(), rounds: roundRobin(shuffle(ids.slice())), res: [], tab: Object.fromEntries(ids.map(i => [i, emptyRow()])) };
     }
-    const cup = shuffle(q.cup[reg].slice());
-    W.comps[cupId(reg)] = { id: cupId(reg), t: 'K', n: `Coppa di ${reg}`, reg, teams: cup, rounds: [{ n: 'Ottavi', ties: pairs(cup) }], names: ['Ottavi', 'Quarti', 'Semifinali', 'Finale'] };
+    // la qualificazione è dell'anno prima: le squadre promosse e retrocesse sono già nella divisione nuova
+    const all = W.regions[reg].divs.flat();
+    const order = q.cup[reg].filter(id => all.includes(id)).concat(all.filter(id => !q.cup[reg].includes(id)));
+    const rk = new Map(order.map((id, i) => [id, i]));
+    order.sort((a, b) => W.teams[a].div - W.teams[b].div || rk.get(a) - rk.get(b));
+    const byes = order.slice(0, CUP_BYES), prelim = order.slice(CUP_BYES);
+    W.comps[cupId(reg)] = { id: cupId(reg), t: 'K', n: `Coppa di ${reg}`, reg, teams: order, byes, rounds: [{ n: CUP_ROUNDS[0], ties: cupDraw(W, prelim) }], names: CUP_ROUNDS };
   }
   for (const [id, list] of [[CL, q.cl], [EL, q.el]]) {
     const groups = drawGroups(W, list, EURO_GROUPS, 4);
     W.comps[id] = { id, t: 'G', n: COMP_NAME[id], teams: list.slice(), groups: groups.map(g => ({ teams: g, rounds: roundRobin(g), res: [], tab: Object.fromEntries(g.map(i => [i, emptyRow()])) })), ko: [], names: ['Quarti', 'Semifinali', 'Finale'] };
   }
   W.comps[TC] = null; // si crea all'inizio della Coppa dei Tipi, con le convocazioni del momento
+}
+// sorteggio libero: chi è in una divisione più bassa gioca in casa
+export function cupDraw(W, ids) {
+  return pairs(shuffle(ids.slice())).map(t => W.teams[t.b].div > W.teams[t.a].div ? { a: t.b, b: t.a } : t);
 }
 function pairs(ids) { const t = []; for (let i = 0; i + 1 < ids.length; i += 2) t.push({ a: ids[i], b: ids[i + 1] }); return t; }
 // sorteggio a fasce, evitando dove si può due squadre della stessa regione nello stesso girone
@@ -146,7 +157,7 @@ export function fixturesFor(W, slot) {
   if (k === 'L') {
     for (const c of Object.values(W.comps)) if (c && c.t === 'L') for (const [h, a] of c.rounds[n - 1] || []) out.push({ c: c.id, h, a, r: n - 1 });
   } else if (k === 'C') {
-    for (const c of Object.values(W.comps)) if (c && c.t === 'K') { const R = c.rounds[n - 1]; if (R) R.ties.forEach((t, i) => out.push({ c: c.id, h: t.a, a: t.b, ko: 1, ri: n - 1, ti: i, neutral: n === 4 })); }
+    for (const c of Object.values(W.comps)) if (c && c.t === 'K') { const R = c.rounds[n - 1]; if (R) R.ties.forEach((t, i) => out.push({ c: c.id, h: t.a, a: t.b, ko: 1, ri: n - 1, ti: i, neutral: n === CUP_ROUNDS.length })); }
   } else if (k === 'E' || k === 'T') {
     const ids = k === 'E' ? [CL, EL] : [TC];
     const groupRounds = k === 'E' ? 6 : 3;
@@ -198,9 +209,9 @@ export function afterSlot(W, slot) {
   const k = slot[0], n = +slot.slice(1);
   if (k === 'C') {
     for (const c of Object.values(W.comps)) if (c && c.t === 'K') {
-      const R = c.rounds[n - 1]; if (!R || n >= 4) continue;
-      const win = shuffle(R.ties.map(t => t.w));
-      c.rounds.push({ n: c.names[n], ties: pairs(win) });
+      const R = c.rounds[n - 1]; if (!R || n >= CUP_ROUNDS.length) continue;
+      const win = R.ties.map(t => t.w).concat(n === 1 ? c.byes || [] : []);
+      c.rounds.push({ n: c.names[n], ties: cupDraw(W, win) });
     }
   }
   if (k === 'E') {

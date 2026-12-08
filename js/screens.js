@@ -1,6 +1,6 @@
 // Le schermate della carriera, in stile Football Manager.
 import { SPECIES, REGIONS, ROLES, ROLE_NAME, ATTR, ATTR_NAME, FORMATIONS, TYPES, WEATHER } from './data.js';
-import { DIV_NAME, DIVS, ovr, ovrAt, natRole, value, attrs, teamOvr, autoPick, slotsOf, available, trSum } from './world.js';
+import { DIV_NAME, DIVS, SQUAD_MAX, SQUAD_MIN, isUnique, joinBlock, ovr, ovrAt, natRole, value, attrs, teamOvr, autoPick, slotsOf, available, trSum } from './world.js';
 import { STYLES, DIALS, traitsOf, TRAITS } from './engine.js';
 import { team, leagueId, cupId, CL, EL, TC, sortTable, fixturesFor, slotLabel, windowOpen, compWinner } from './comps.js';
 import { userTeam, slotCode, FOCUS, INTENSITY, STAFF_ROLES, makeStaff, evaluateBid, evaluateContract, wageAsk, moveTo, release, renew, acceptBid, takeJob, applyJob, msg, news, sellerMin, fixXI, assignNumbers, TV, sack } from './season.js';
@@ -105,7 +105,7 @@ export function squadTable(Wd, ids, opt = {}) {
 SCREENS.squadra = g => {
   const u = userTeam(g.W);
   const wages = u.pl.reduce((s, id) => s + g.W.players[id].con.w, 0);
-  return head('Rosa', `<span class="pill">${u.pl.length} giocatori</span><span class="pill">Stipendi ${money(wages)}/anno</span>`) + squadTable(g.W, u.pl, { team: u }) + `<p class="mut" style="margin:0">Tocca un giocatore per la scheda: rinnovo, cessione, ruoli. «Val» è la valutazione nel ruolo naturale.</p>`;
+  return head('Rosa', `<span class="pill">${u.pl.length}/${SQUAD_MAX} giocatori</span><span class="pill">Stipendi ${money(wages)}/anno</span>`) + squadTable(g.W, u.pl, { team: u }) + `<p class="mut" style="margin:0">Tocca un giocatore per la scheda: rinnovo, cessione, ruoli. «Val» è la valutazione nel ruolo naturale.</p>`;
 };
 
 // ---------- SCHEDA GIOCATORE ----------
@@ -118,7 +118,6 @@ export function openPlayer(id, note = '') {
   const tr = traitsOf(a);
   const st = p.st;
   const statNames = ['Forza', 'Destrezza', 'Vitalità', 'Speciale', 'Intuito'];
-  const evo = sp.evo.length ? sp.evo.map(i => SPECIES[i].n).join(' o ') : null;
   const u = userTeam(Wd);
   let actions = '';
   if (mine) {
@@ -138,10 +137,10 @@ export function openPlayer(id, note = '') {
   }
   modal(`<div class="row" style="align-items:flex-start;gap:18px">${sprite(p.sp, 'big')}<div style="flex:1;display:grid;gap:6px">
       <h2>${esc(spName(p.sp))} ${p.sh ? `<span class="mut">#${p.sh}</span>` : ''}</h2>
-      <div class="row">${types(p.sp)} ${roleTag(sp.role)} ${sp.role2 ? `<span class="mut">alt. ${sp.role2}</span>` : ''} ${sp.leg ? '<span class="tag" style="background:#7b2cbf">Leggendario</span>' : ''}</div>
+      <div class="row">${types(p.sp)} ${roleTag(sp.role)} ${sp.role2 ? `<span class="mut">alt. ${sp.role2}</span>` : ''} ${sp.leg ? '<span class="tag" style="background:#7b2cbf">Leggendario</span>' : isUnique(p.sp) ? '<span class="tag" style="background:#8a6d00">Unico</span>' : ''}</div>
       <div class="row">${t ? tLink(Wd, t.id) : t === null && p.team === -1 ? '<span class="mut">Svincolato</span>' : ''}<span class="mut">${p.age} anni · da ${esc(p.from)} · ${sp.h} m · ${sp.w} kg</span></div>
       <div class="row"><span>Valutazione ${ovrShown(Wd, p)}</span><span>Potenziale ${potShown(Wd, p)}</span><span class="mut">Valore ${k >= 60 ? money(value(p)) : '?'}</span>${p.team >= 0 && !p.yt ? `<span class="mut">Contratto ${money(p.con.w)} × ${p.con.y} anni</span>` : ''}</div>
-      ${status(p) ? `<div>${status(p)}</div>` : ''}${evo && (mine || k >= 60) ? `<div class="mut">Evoluzione: <b>${esc(evo)}</b>${mine ? ` · intorno ai ${p.evoAge} anni o con l'esperienza (${Math.min(100, Math.round((p.xp || 0) / 26))}%)` : ''}</div>` : ''}
+      ${status(p) ? `<div>${status(p)}</div>` : ''}<div class="mut">${isUnique(p.sp) ? '<b class="acc">Esemplare unico al mondo</b>' : 'Forma comune: ne esistono più esemplari'} · BST ${sp.bst || '?'}</div>
     </div></div>${note ? `<div class="reveal">${esc(note)}</div>` : ''}
     <div class="grid g2"><div class="card"><h3>Attributi</h3>${ATTR.map(x => `<div class="attr"><span>${ATTR_NAME[x]}</span>${bar(a[x], 99, a[x] >= 75 ? 'var(--good)' : a[x] >= 55 ? 'var(--acc)' : 'var(--mid)')}<b class="num r">${fuzzy(a[x])}</b></div>`).join('')}
       ${tr.length ? `<div class="row" style="margin-top:8px">${tr.map(x => `<span class="tag" title="${esc(TRAITS[x].d || '')}">${esc(TRAITS[x].n || x)}</span>`).join('')}</div>` : ''}
@@ -189,10 +188,11 @@ A.release = el => {
   const p = W().players[+el.dataset.id];
   modal(`<h3>Svincolare ${esc(spName(p.sp))}?</h3><p>Costa metà dell'ingaggio residuo: ${money(Math.round(p.con.w * p.con.y * .5 * 100) / 100)}.</p><div class="row"><button class="btn danger" data-act="releaseOk" data-id="${p.id}">Svincola</button><button class="btn" data-act="close">Annulla</button></div>`);
 };
-A.releaseOk = el => { const Wd = W(), p = Wd.players[+el.dataset.id]; if (userTeam(Wd).pl.length <= 16) { toast('Servono almeno 16 giocatori in rosa.'); return; } release(Wd, p); fixXI(Wd, userTeam(Wd)); closeModal(); toast('Giocatore svincolato'); rerender(); };
+A.releaseOk = el => { const Wd = W(), p = Wd.players[+el.dataset.id]; if (userTeam(Wd).pl.length <= SQUAD_MIN) { toast(`Servono almeno ${SQUAD_MIN} giocatori in rosa.`); return; } release(Wd, p); fixXI(Wd, userTeam(Wd)); closeModal(); toast('Giocatore svincolato'); rerender(); };
 A.setRole = el => { const u = userTeam(W()); u.tac[el.dataset.r] = +el.dataset.id; toast({ cap: 'Nuovo capitano', pen: 'Nuovo rigorista', fk: 'Nuovo battitore delle punizioni' }[el.dataset.r]); };
 A.promote = el => {
   const Wd = W(), p = Wd.players[+el.dataset.id], u = userTeam(Wd);
+  const blk = joinBlock(Wd, u, p); if (blk) { toast(blk); return; }
   u.yth = u.yth.filter(x => x !== p.id); u.pl.push(p.id); p.yt = 0; p.con = { w: wageAsk(Wd, p, u), y: 3 };
   assignNumbers(Wd, u); closeModal(); toast(`${spName(p.sp)} promosso in prima squadra`); rerender();
 };
@@ -285,13 +285,13 @@ function scorers(Wd, teamIds, key = 'lg') {
   const l = Object.values(Wd.players).filter(p => set.has(p.team) && (p.st[key] || 0) > 0).sort((a, b) => (b.st[key] || 0) - (a.st[key] || 0)).slice(0, 10);
   return l.length ? `<div class="tw"><table><thead><tr><th>Marcatore</th><th>Squadra</th><th class="r">Gol</th></tr></thead><tbody>${l.map(p => `<tr class="click" data-act="player" data-id="${p.id}"><td><span class="pn">${sprite(p.sp)}<b>${esc(pName(p))}</b></span></td><td>${esc(tName(Wd, p.team))}</td><td class="r num"><b>${p.st[key]}</b></td></tr>`).join('')}</tbody></table></div>` : '<p class="mut">Nessun gol ancora.</p>';
 }
-function koView(Wd, rounds) {
+function koView(Wd, rounds, divs) {
   const me = Wd.user.team;
   if (!rounds.length) return '<p class="mut">Il tabellone si comporrà dopo la fase a gironi.</p>';
   return `<div class="grid g4">${rounds.map(R => `<div><h4 style="margin-bottom:6px">${esc(R.n)}</h4>${R.ties.map(t => {
     const sc = t.l1 ? `${t.l1[0]}-${t.l1[1]}${t.l2 ? ` / ${t.l2[0]}-${t.l2[1]}` : ''}` : t.hg != null ? `${t.hg}-${t.ag}` : '';
     const pen = t.pa != null ? ` <small class="mut">(${t.pa}-${t.pb} rig.)</small>` : '';
-    const line = id => `<div class="row sp" style="${t.w === id ? 'font-weight:700' : t.w != null ? 'opacity:.55' : ''};${id === me ? 'color:var(--acc)' : ''}"><span class="pn">${crest(team(Wd, id), 18)}${esc(tName(Wd, id))}</span></div>`;
+    const line = id => `<div class="row sp" style="${t.w === id ? 'font-weight:700' : t.w != null ? 'opacity:.55' : ''};${id === me ? 'color:var(--acc)' : ''}"><span class="pn">${crest(team(Wd, id), 18)}${esc(tName(Wd, id))}</span>${divs ? `<small class="mut">${team(Wd, id).div + 1}ª div.</small>` : ''}</div>`;
     return `<div class="card" style="padding:8px;margin-bottom:6px">${line(t.a)}${line(t.b)}<small class="mut">${sc}${pen}</small></div>`;
   }).join('')}</div>`).join('')}</div>`;
 }
@@ -303,7 +303,7 @@ SCREENS.competizioni = g => {
   const reg = c && c.reg ? c.reg : (id.startsWith('L:') || id.startsWith('C:') ? id.split(':')[1] : null);
   const tabs = `<div class="row">${[[CL, 'Lega dei Campioni'], [EL, 'Coppa delle Regioni'], [TC, 'Coppa dei Tipi']].map(([k, l]) => `<button class="btn sm ${id === k ? 'pri' : ''}" data-act="nav" data-v="competizioni" data-arg="${k}">${l}</button>`).join('')}</div>
    <div class="row">${REGIONS.map(r => `<button class="btn sm ${reg === r ? 'pri' : ''}" data-act="nav" data-v="competizioni" data-arg="${leagueId(r, 0)}">${r}</button>`).join('')}</div>
-   ${reg ? `<div class="row">${DIV_NAME.map((d, i) => `<button class="btn sm ${id === leagueId(reg, i) ? 'pri' : ''}" data-act="nav" data-v="competizioni" data-arg="${leagueId(reg, i)}">${d}</button>`).join('')}<button class="btn sm ${id === cupId(reg) ? 'pri' : ''}" data-act="nav" data-v="competizioni" data-arg="${cupId(reg)}">Coppa di ${reg}</button></div>` : ''}`;
+   ${reg ? `<div class="row">${DIV_NAME.slice(0, DIVS).map((d, i) => `<button class="btn sm ${id === leagueId(reg, i) ? 'pri' : ''}" data-act="nav" data-v="competizioni" data-arg="${leagueId(reg, i)}">${d}</button>`).join('')}<button class="btn sm ${id === cupId(reg) ? 'pri' : ''}" data-act="nav" data-v="competizioni" data-arg="${cupId(reg)}">Coppa di ${reg}</button></div>` : ''}`;
   let body = '';
   if (!c) body = `<div class="card"><h3>Coppa dei Tipi</h3><p class="mut">Il torneo fra le 18 nazionali, una per ogni tipo principale, si gioca a fine stagione. Le convocazioni arrivano all'inizio del torneo: i migliori Pokémon di ogni tipo, ovunque giochino.</p>${Wd.hist.types.length ? `<p>Ultima vincitrice: <b>${esc(Wd.hist.types.at(-1).wn || 'Nazionale')}</b></p>` : ''}</div>`;
   else if (c.t === 'L') {
@@ -314,7 +314,7 @@ SCREENS.competizioni = g => {
      <div class="grid" style="align-content:start"><div class="card"><div class="row sp"><h3>Giornata ${ri + 1}</h3><div class="row"><button class="btn sm" data-act="round" data-d="-1">◂</button><button class="btn sm" data-act="round" data-d="1">▸</button></div></div>
      ${res.length ? `<table><tbody>${res.map(m => `<tr><td class="r">${esc(tName(Wd, m.h))}</td><td class="c num"><b>${m.hg}-${m.ag}</b></td><td>${esc(tName(Wd, m.a))}</td></tr>`).join('')}</tbody></table>` : `<table><tbody>${(c.rounds[ri] || []).map(([h, a]) => `<tr><td class="r">${esc(tName(Wd, h))}</td><td class="c mut">vs</td><td>${esc(tName(Wd, a))}</td></tr>`).join('')}</tbody></table>`}</div>
      <div class="card"><h3>Marcatori</h3>${scorers(Wd, c.teams)}</div></div></div>`;
-  } else if (c.t === 'K') body = `<h2>${esc(c.n)}</h2>${koView(Wd, c.rounds)}`;
+  } else if (c.t === 'K') body = `<h2>${esc(c.n)}</h2><p class="mut">Tutti i ${c.teams.length} club della regione, gara secca e sorteggio libero: gioca in casa la squadra di divisione più bassa. Le ultime 16 partono dal turno preliminare.</p>${koView(Wd, c.rounds.slice().reverse(), true)}`;
   else {
     body = `<h2>${esc(c.n)}</h2><h3>Fase a gironi</h3><div class="grid g3">${c.groups.map((gr, i) => `<div class="card" style="padding:10px"><h4>Gruppo ${String.fromCharCode(65 + i)}</h4>${leagueTable(Wd, { ...gr, div: -1 }, null, true)}</div>`).join('')}</div><h3>Eliminazione diretta</h3>${koView(Wd, c.ko)}`;
     if (c.nat) body += `<h3>Le nazionali</h3><div class="grid g4">${Wd.nat.map(t => `<button class="card" style="text-align:left;cursor:pointer" data-act="natTeam" data-id="${t.id}"><div class="row">${crest(t, 30)}<b>${esc(t.n)}</b></div><span class="mut">Forza ${t.rep} · ${esc(t.tac.f)}</span></button>`).join('')}</div>`;

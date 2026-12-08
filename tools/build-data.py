@@ -3,7 +3,7 @@
 
 Uso: python3 tools/build-data.py PERCORSO/dati.json PERCORSO/sprite.json
 """
-import json, re, sys
+import json, re, sys, os
 
 src_dati, src_sprite = sys.argv[1], sys.argv[2]
 mon = json.load(open(src_dati, encoding='utf-8'))['mon']
@@ -83,6 +83,15 @@ for j, p in enumerate(out):
 for p in out:
     del p['fam']
 
+# BST dai PBS di Pokémon Essentials (tools/pbs)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pbs_bst import load as load_pbs, bst_for
+_base, _forms = load_pbs(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pbs'))
+_miss = []
+for p in out:
+    p['bst'] = bst_for(p['n'], _base, _forms)
+    if p['bst'] is None: _miss.append(p['n']); p['bst'] = 300
+if _miss: print('senza BST:', _miss)
 json.dump(out, open('data/pokemon.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 json.dump({p['k']: spr['s'][p['k']] for p in out}, open('data/sprites.json', 'w'), separators=(',', ':'))
 print(len(out), 'specie')

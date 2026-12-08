@@ -19,7 +19,7 @@ for (let s = 0; s < N; s++) {
   for (const e of S.euro) console.log('coppa', e.n, (e.w >= 1000 ? W.nat[e.w - 1000] : W.teams[e.w]).n);
   for (const a of S.awards) console.log(a.k, SPECIES[W.players[a.id].sp].n, a.g || '');
   console.log('utente', S.user && { pos: S.user.pos, ok: S.user.ok, conf: Math.round(W.user.conf) }, 'team', W.user.team);
-  const bals = W.teams.map(t => t.bal); for (let d = 0; d < 3; d++) { const b = W.teams.filter(t => t.div === d).map(t => t.bal); console.log('div', d, 'bal min/avg/max', Math.round(Math.min(...b)), Math.round(b.reduce((a, c) => a + c) / b.length), Math.round(Math.max(...b))); }
+  const bals = W.teams.map(t => t.bal); for (let d = 0; d < 4; d++) { const b = W.teams.filter(t => t.div === d).map(t => t.bal); console.log('div', d, 'bal min/avg/max', Math.round(Math.min(...b)), Math.round(b.reduce((a, c) => a + c) / b.length), Math.round(Math.max(...b))); }
   const sq = W.teams.map(t => t.pl.length); console.log('rosa min/max', Math.min(...sq), Math.max(...sq), 'fa', W.fa.length);
   const u = userTeam(W); if (u) console.log('entrate', JSON.stringify(u.season.inc, (k, v) => typeof v === 'number' ? +v.toFixed(1) : v), 'uscite', JSON.stringify(u.season.exp, (k, v) => typeof v === 'number' ? +v.toFixed(1) : v));
   console.log('inbox', W.inbox.length, 'news', W.news.length);

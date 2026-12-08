@@ -1,17 +1,17 @@
 // Avanzamento della carriera: slot di gioco, effetti settimanali, finanze, dirigenza, mercato, fine stagione.
 import { REGIONS, homeOf, SPECIES, REGION_WEATHER, ATTR, ROLES } from './data.js';
-import { recount, legendaryFamilies, makeLegend, DIVS, DIV_NAME, available, slotsOf, autoPick, teamOvr, ovr, ovrAt, natRole, value, askWage, makeYouth, makePlayer, pickSpecies, newStats, trSum, personName, attrs } from './world.js';
+import { bestFormation, recount, legendaries, rebornAsYouth, isUnique, joinBlock, legCount, SQUAD_MAX, SQUAD_MIN, LEG_MAX, DIVS, DIV_NAME, available, slotsOf, autoPick, teamOvr, ovr, ovrAt, natRole, value, askWage, makeYouth, makePlayer, pickSpecies, newStats, trSum, personName, attrs } from './world.js';
 import { Match, shootout, pname } from './engine.js';
 import { buildCalendar, setupComps, computeQual, fixturesFor, record, needsShootout, afterSlot, setupTypeCup, team, leagueId, cupId, CL, EL, TC, COMP_NAME, sortTable, compWinner, compRunnerUp, windowOpen, slotLabel } from './comps.js';
 import { rnd, ri, pick, chance, clamp, shuffle, gauss } from './rng.js';
 
 // ---------- economia ----------
-export const TV = [46, 26, 14, 8, 5, 3];          // milioni a stagione per divisione
+export const TV = [34, 19, 10, 6, 4, 3];          // milioni a stagione per divisione
 export const TICKET = [45, 30, 20, 14, 10, 8];     // prezzo medio del biglietto (₽)
 export const SPONSOR = [12, 5, 2, 1, .6, .4];
 export const PRIZE_POS = [[25, 18, 14, 11, 9, 7, 5, 4, 3, 2], [8, 6, 4, 3, 2.5, 2, 1.5, 1, .8, .6], [3, 2.2, 1.6, 1.2, 1, .8, .6, .5, .4, .3], [1.5, 1.1, .8, .6, .5, .4, .3, .25, .2, .15], [.8, .6, .4, .3, .25, .2, .15, .1, .1, .1], [.5, .4, .3, .2, .15, .1, .1, .1, .1, .1]];
 export const EURO_PRIZE = { [CL]: { join: 10, win: 1.5, ko: [7, 10, 20] }, [EL]: { join: 4, win: .6, ko: [3, 4, 8] } };
-export const CUP_PRIZE = [.5, 1, 2, 4];
+export const CUP_PRIZE = [.15, .3, .6, 1.2, 2.5, 5];
 export const FOCUS = {
   equilibrato: { n: 'Equilibrato', at: ATTR, m: .6 },
   fisico: { n: 'Fisico', at: ['VEL', 'FIS', 'RES'], m: 1 },
@@ -79,9 +79,9 @@ export function newSeason(W, first) {
   // numeri di maglia
   for (const t of W.teams) assignNumbers(W, t);
   const u = userTeam(W);
-  if (u) { fillSquad(W, u, 18); setObjective(W); offerSponsors(W); }
+  if (u) { fillSquad(W, u, SQUAD_MAX - 1); setObjective(W); offerSponsors(W); }
   W.user && (W.user.staffMarket = Object.keys(STAFF_ROLES).flatMap(r => [makeStaff(r, ri(1, 5)), makeStaff(r, ri(1, 4))]));
-  news(W, 'season', `Inizia la stagione ${W.season}: in palio ${REGIONS.length * DIVS} campionati, ${REGIONS.length} coppe nazionali, la Lega dei Campioni, la Coppa delle Regioni e la Coppa dei Tipi.`);
+  news(W, 'season', `Inizia la stagione ${W.season}: in palio ${REGIONS.length * DIVS} campionati, ${REGIONS.length} coppe nazionali aperte a tutti i club, la Lega dei Campioni, la Coppa delle Regioni e la Coppa dei Tipi.`);
 }
 export function assignNumbers(W, t) {
   const used = new Set();
@@ -166,15 +166,15 @@ export function fillSquad(W, t, min) {
   }
   while (t.pl.length < min && W.fa.length) {
     const need = ROLES.map(r => [r, t.pl.filter(id => natRole(W.players[id]) === r).length]).sort((a, b) => a[1] - b[1])[0][0];
-    const c = W.fa.map(id => W.players[id]).filter(p => p && !p.inj && natRole(p) === need && wageAsk(W, p, t) < Math.max(.2, t.bal * .02)).sort((a, b) => ovr(b) - ovr(a))[0]
-      || W.fa.map(id => W.players[id]).filter(p => p && !p.inj).sort((a, b) => wageAsk(W, a, t) - wageAsk(W, b, t))[0];
+    const c = W.fa.map(id => W.players[id]).filter(p => p && !p.inj && !joinBlock(W, t, p) && natRole(p) === need && wageAsk(W, p, t) < Math.max(.2, t.bal * .02)).sort((a, b) => ovr(b) - ovr(a))[0]
+      || W.fa.map(id => W.players[id]).filter(p => p && !p.inj && !joinBlock(W, t, p)).sort((a, b) => wageAsk(W, a, t) - wageAsk(W, b, t))[0];
     if (!c) break;
     moveTo(W, c, t, 0, wageAsk(W, c, t), 1); got.push(c);
   }
   if (got.length) { assignNumbers(W, t); msg(W, 'board', 'Rosa ridotta all’osso', `La rosa era troppo corta: la dirigenza ha aggiunto ${got.map(p => pname(W, p.id)).join(', ')}. Rinnova i contratti in tempo e rinforza la squadra dal mercato.`); }
 }
 function aiTactics(W, t) {
-  if (rnd() < .04) t.tac.f = pick(['4-4-2', '4-3-3', '4-2-3-1', '3-5-2', '4-1-4-1', '5-3-2', '3-4-3', '4-3-1-2']);
+  if (rnd() < .04) bestFormation(W, t);
 }
 // gioca (o registra, se già giocata in diretta) una partita
 export function playFixture(W, f, result) {
@@ -218,8 +218,8 @@ function settle(W, f, r) {
   if (!isNat && r.motm && W.players[r.motm]) W.players[r.motm].st.mvp++;
   for (const c of r.cards) {
     const p = W.players[c.id]; if (!p || isNat) continue;
-    if (c.c === 'y') { p.st.yc++; p.ycAcc++; if (p.ycAcc >= 5) { p.ban = (p.ban || 0) + 1; p.ycAcc = 0; } }
-    else { p.st.rc++; p.ban = (p.ban || 0) + ri(1, 3); }
+    if (c.c === 'y') { p.st.yc++; p.ycAcc++; if (p.ycAcc >= 6) { p.ban = (p.ban || 0) + 1; p.ycAcc = 0; } }
+    else { p.st.rc++; p.ban = (p.ban || 0) + 1; }
   }
   const u = W.user && W.user.team;
   for (const i of r.inj) {
@@ -268,7 +268,7 @@ function finishSlot(W, P, results) {
   const nSlots = slotsInSeason();
   // squalifiche scontate
   for (const tid of played) { const t = team(W, tid); if (!t || t.nat) continue; for (const id of t.pl) { const p = W.players[id]; if (p && p.ban > 0 && !results.some(x => x.r.played[id] != null)) p.ban--; } }
-  // allenamento, recupero, infortuni, evoluzioni
+  // allenamento, recupero, infortuni
   for (const t of W.teams) {
     const isU = t === u;
     const tr = isU ? W.user.train : { focus: 'equilibrato', int: 1 };
@@ -282,7 +282,7 @@ function finishSlot(W, P, results) {
       if (p.inj > 0) { p.inj--; p.fit = Math.min(100, p.fit + 5 * physio); if (p.inj === 0 && isU) msg(W, 'inj', `${pname(W, id)} è di nuovo disponibile`, `${pname(W, id)} ha recuperato dall'infortunio.`); continue; }
       const rest = p.fit < 40 || tr.focus === 'recupero';
       const cost = rest ? 0 : I.cost * (busy ? .5 : 1);
-      p.fit = clamp(p.fit + (rest ? 26 : 18) * physio * (.5 + attrs(p).RES / 200) - cost, 5, 100);
+      p.fit = clamp(p.fit + (rest ? 28 : 21) * physio * (.5 + attrs(p).RES / 200) - cost, 5, 100);
       if (!rest && F.m > 0) {
         const cap = p.pot * 3 + 4;
         if (trSum(p) < cap) {
@@ -291,7 +291,6 @@ function finishSlot(W, P, results) {
         }
       }
       if (!rest && tr.int === 2 && rnd() < .004) { p.inj = ri(1, 3); if (isU) msg(W, 'inj', `Infortunio in allenamento: ${pname(W, id)}`, `${pname(W, id)} si è fatto male in allenamento: fuori ${p.inj} ${p.inj === 1 ? 'settimana' : 'settimane'}.`); }
-      tryEvolve(W, p, t, false);
     }
   }
   // svincolati: recupero
@@ -315,7 +314,7 @@ function finishSlot(W, P, results) {
     const sr = W.user.scoutReg; if (sr) W.user.kn[sr] = Math.min(100, W.user.kn[sr] + W.user.staff.scout.st * 1.6);
     if (W.user.apps.length) jobReplies(W);
   }
-  if (u && u.pl.length < 14) fillSquad(W, u, 14);
+  if (u && u.pl.length < SQUAD_MIN) fillSquad(W, u, SQUAD_MIN);
   if (u) boardCheck(W);
   if (userTeam(W)) weeklyMessages(W, slot);
   vacancies(W);
@@ -339,23 +338,6 @@ function prizes(W, slot, results) {
     const c = W.comps[id]; const ri2 = [8, 10, 11].indexOf(n); const R = c.ko[ri2]; if (!R) continue;
     for (const t of R.ties) if (t.w != null) earn(W.teams[t.w], 'Coppe', EURO_PRIZE[id].ko[ri2]);
   }
-}
-
-// ---------- evoluzioni ----------
-export function tryEvolve(W, p, t, force) {
-  const sp = SPECIES[p.sp];
-  if (!sp.evo.length) return false;
-  const ready = p.age >= p.evoAge || (p.xp || 0) > 2600;
-  if (!ready) return false;
-  if (!force && rnd() > .1) return false;
-  const old = sp.n;
-  p.sp = pick(sp.evo);
-  p.evoAge = p.age + ri(2, 4); p.xp = 0;
-  const nn = SPECIES[p.sp].n;
-  const u = W.user && W.user.team;
-  if (t && t.id === u) msg(W, 'evo', `${old} si è evoluto!`, `Durante l'allenamento ${old} #${p.sh} si è evoluto in ${nn}! Valutazione nel suo ruolo ora ${ovr(p)}. Ruolo naturale: ${natRole(p)}.`);
-  else if (ovr(p) >= 80) news(W, 'evo', `${old} di ${t ? t.n : 'svincolato'} si è evoluto in ${nn}.`, [p.id]);
-  return true;
 }
 
 // ---------- dirigenza e lavoro ----------
@@ -449,7 +431,7 @@ function weeklyMessages(W, slot) {
   }
   for (const id of t.yth || []) {
     const p = W.players[id];
-    if (p && p.pot >= 11 && SPECIES[p.sp].evo.length && !W.sent['wk_' + id]) msg(W, 'youth', `Un talento nelle giovanili: ${pname(W, id)}`, `Il responsabile delle giovanili è entusiasta di ${pname(W, id)} (${p.age} anni): potrebbe diventare un campione.`, null, 'wk_' + id);
+    if (p && p.pot >= 11 && !W.sent['wk_' + id]) msg(W, 'youth', `Un talento nelle giovanili: ${pname(W, id)}`, `Il responsabile delle giovanili è entusiasta di ${pname(W, id)} (${p.age} anni): potrebbe diventare un campione.`, null, 'wk_' + id);
   }
 }
 
@@ -464,7 +446,8 @@ export function sellerMin(W, p, buyer) {
 export function evaluateBid(W, buyer, p, fee) {
   if (p.team < 0) return { res: 'ok', ask: 0 };
   const t = W.teams[p.team];
-  if (t.pl.length <= 18) return { res: 'no', why: `${t.n} non può privarsi di altri giocatori.` };
+  if (t.pl.length <= SQUAD_MIN) return { res: 'no', why: `${t.n} non può privarsi di altri giocatori.` };
+  const blk = joinBlock(W, buyer, p); if (blk) return { res: 'no', why: blk };
   const top3 = t.pl.map(id => W.players[id]).sort((a, b) => ovr(b) - ovr(a)).slice(0, 3);
   if (top3.includes(p) && buyer.rep < t.rep - 12) return { res: 'no', why: `${t.n} non cede uno dei suoi migliori a un club meno prestigioso.` };
   const min = sellerMin(W, p, buyer);
@@ -479,6 +462,7 @@ export function wageAsk(W, p, buyer) {
   return Math.round(ask * 100) / 100;
 }
 export function evaluateContract(W, p, buyer, wage, years) {
+  const blk = joinBlock(W, buyer, p); if (blk) return { ok: false, why: blk };
   const need = ovr(p) - 30;
   if (buyer.rep < need - 28) return { ok: false, why: `${pname(W, p.id)} non è interessato a giocare per ${buyer.n}.` };
   const ask = wageAsk(W, p, buyer);
@@ -523,7 +507,6 @@ function aiTransfers(W) {
   for (const t of all) {
     if (t.mgr && t.mgr.user) continue;
     if (rnd() > .12) continue;
-    if (t.pl.length >= 27) { const w = t.pl.map(id => W.players[id]).sort((a, b) => ovr(a) - ovr(b))[0]; moveTo(W, w, null, 0, 0, 0); continue; }
     const slots = t.xi.map((id, i) => [id, i]).filter(([id]) => id != null);
     if (!slots.length) continue;
     const f = (t.tac && t.tac.f) || '4-4-2';
@@ -538,6 +521,7 @@ function aiTransfers(W) {
     for (let k = 0; k < 15; k++) sample.push(pick(W.fa));
     for (const id of sample) {
       const p = W.players[id]; if (!p || p.inj || natRole(p) !== role) continue;
+      if (SPECIES[p.sp].leg && legCount(W, t) >= LEG_MAX) continue;
       const o = ovr(p); if (o <= bv) continue;
       const fee = p.team >= 0 ? sellerMin(W, p, t) : 0;
       if (fee > budget) continue;
@@ -547,6 +531,8 @@ function aiTransfers(W) {
     if (!best) continue;
     const fee = best.team >= 0 ? sellerMin(W, best, t) : 0;
     const from = best.team >= 0 ? W.teams[best.team] : null;
+    // rosa piena: per far posto se ne va il più debole
+    if (t.pl.length >= SQUAD_MAX) { const w = t.pl.map(id => W.players[id]).sort((a, b) => ovr(a) - ovr(b))[0]; moveTo(W, w, null, 0, 0, 0); }
     moveTo(W, best, t, fee, wageAsk(W, best, t), ri(1, 4));
     if (bv >= 76 || (from && W.user && from.id === W.user.team)) news(W, 'transfer', `${t.n} acquista ${SPECIES[best.sp].n} (${bv}) ${from ? 'da ' + from.n : 'dagli svincolati'}${fee ? ' per ' + money(fee) : ''}.`, [best.id]);
   }
@@ -555,8 +541,8 @@ function aiTransfers(W) {
 function freeAgentMarket(W) {
   for (const t of W.teams) {
     if (t.mgr && t.mgr.user) continue;
-    while (t.pl.length < 20 && W.fa.length) {
-      const c = W.fa.map(id => W.players[id]).filter(p => p && !p.inj).sort((a, b) => ovr(b) - ovr(a)).slice(0, 30);
+    while (t.pl.length < SQUAD_MAX && W.fa.length) {
+      const c = W.fa.map(id => W.players[id]).filter(p => p && !p.inj && !joinBlock(W, t, p)).sort((a, b) => ovr(b) - ovr(a)).slice(0, 30);
       if (!c.length) break;
       const p = pick(c);
       moveTo(W, p, t, 0, wageAsk(W, p, t), ri(1, 2));
@@ -660,7 +646,6 @@ export function endSeason(W) {
     if (p.age > 30 && rnd() < .5) p.tr[ri(0, ATTR.length - 1)]--;
     p.car.s++;
     const t = p.team >= 0 ? W.teams[p.team] : null;
-    if (t) tryEvolve(W, p, t, p.age >= p.evoAge + 1);
     const retire = p.age >= 33 && rnd() < (p.age - 32) * .2;
     if (retire) { if (t && t.id === W.user?.team) sum.retired.push(p.id); retirePlayer(W, p); continue; }
     if (!t || p.yt) continue;
@@ -669,47 +654,61 @@ export function endSeason(W) {
       if (t.mgr && t.mgr.user) { news(W, 'transfer', `${SPECIES[p.sp].n} lascia ${t.n} a parametro zero.`, [p.id]); moveTo(W, p, null, 0, 0, 0); }
       else {
         const rank = t.pl.map(id => W.players[id]).sort((a, b) => ovr(b) - ovr(a)).indexOf(p);
-        if (p.age < 33 && rank < 20 && rnd() < .8) p.con = { w: askWage(p, t.rep), y: ri(1, 4) };
+        if (p.age < 33 && rank < SQUAD_MAX && rnd() < .8) p.con = { w: askWage(p, t.rep), y: ri(1, 4) };
         else moveTo(W, p, null, 0, 0, 0);
       }
     }
   }
-  // i conteggi delle famiglie servono a rispettare la rarità dei nuovi arrivi
+  // i conteggi servono a rispettare l'unicità dei nuovi arrivi
   const C = recount(W);
-  // un leggendario ritirato può ricomparire anni dopo, giovanissimo, nelle giovanili di un club della sua regione
-  for (const [k, members] of Object.entries(legendaryFamilies())) {
-    if (C[k] || rnd() > .05) continue;
-    const reg = homeOf(SPECIES[members[0]].reg);
-    const t = pick(W.teams.filter(x => x.reg === reg));
-    const p = makeLegend(W, members, ri(16, 17));
-    p.team = t.id; p.yt = 1; p.con = { w: .05, y: 3 }; t.yth = (t.yth || []).concat(p.id); C[k] = 1;
-    news(W, 'evo', `Un leggendario nelle giovanili: ${SPECIES[p.sp].n} si è unito ai ragazzi di ${t.n}!`, [p.id]);
-    if (t.mgr && t.mgr.user) msg(W, 'youth', `Un leggendario nelle tue giovanili!`, `${SPECIES[p.sp].n} (${p.age} anni) è arrivato nel settore giovanile. È l'unico esemplare al mondo: tienilo stretto.`);
+  // un leggendario che non esiste (mai comparso o ritirato) può arrivare, giovanissimo, nelle giovanili
+  for (const sp of legendaries()) {
+    if (C['s' + sp] || rnd() > .03) continue;
+    const r = rebornAsYouth(W, sp); if (!r) continue;
+    C['s' + sp] = 1;
+    news(W, 'youth', `Un leggendario nelle giovanili: ${SPECIES[sp].n} si è unito ai ragazzi di ${r.t.n}!`, [r.p.id]);
+    if (r.t.mgr && r.t.mgr.user) msg(W, 'youth', `Un leggendario nelle tue giovanili!`, `${SPECIES[sp].n} (${r.p.age} anni) è arrivato nel settore giovanile. È l'unico esemplare al mondo: tienilo stretto.`);
   }
   // giovanili: promozioni, svincoli, nuovi arrivi
   for (const t of W.teams) {
     const isU = t.mgr && t.mgr.user;
     for (const id of (t.yth || []).slice()) {
       const p = W.players[id]; if (!p) continue;
-      if (p.age >= 19 && !isU) {
+      if (p.age >= 18 && !isU) {
         const worst = t.pl.map(x => W.players[x]).sort((a, b) => ovr(a) - ovr(b))[0];
-        if (worst && ovr(p) >= ovr(worst) - 4) { t.yth = t.yth.filter(x => x !== id); t.pl.push(id); p.yt = 0; p.con = { w: askWage(p, t.rep), y: 3 }; }
+        if (t.pl.length < SQUAD_MAX || (worst && ovr(p) >= ovr(worst) - 4)) {
+          if (t.pl.length >= SQUAD_MAX) moveTo(W, worst, null, 0, 0, 0);
+          t.yth = t.yth.filter(x => x !== id); t.pl.push(id); p.yt = 0; p.con = { w: askWage(p, t.rep), y: 3 };
+        }
         else { t.yth = t.yth.filter(x => x !== id); p.yt = 0; moveTo(W, p, null, 0, 0, 0); }
       }
     }
     const q = isU && W.user.staff.giov ? W.user.staff.giov.st - 3 : 0;
-    t.yth = (t.yth || []).concat(makeYouth(W, t, ri(2, 4), q));
+    t.yth = (t.yth || []).concat(makeYouth(W, t, Math.max(isU ? 2 : 0, Math.min(ri(1, 3), 6 - (t.yth || []).length)), q));
     if (isU) msg(W, 'youth', 'Nuovi arrivi nelle giovanili', `Sono arrivati ${t.yth.slice(-4).map(id => pname(W, id)).join(', ')}. Li trovi nella sezione Giovanili.`);
   }
   // svincolati: tolti i più vecchi, aggiunti nuovi
-  const FA_MIN = W.teams.length * 1.2, FA_MAX = W.teams.length * 1.6;
+  const FA_MIN = W.teams.length * .8, FA_MAX = W.teams.length * 1.2;
   W.fa = W.fa.filter(id => { const p = W.players[id]; if (!p || p.age > 35) { if (p) retirePlayer(W, p); return false; } return true; });
   if (W.fa.length > FA_MAX) { const keep = W.fa.map(id => W.players[id]).sort((a, b) => ovr(b) - ovr(a)); for (const p of keep.slice(FA_MAX)) retirePlayer(W, p); }
   while (W.fa.length < FA_MIN) { const role = pick(ROLES), age = ri(18, 33); const p = makePlayer(W, pickSpecies(role, 45 + rnd() * 22, age, pick(REGIONS), C), age, { rep: 20 }); W.fa.push(p.id); }
   // a chi resta con la rosa corta
-  for (const t of W.teams) if (!(t.mgr && t.mgr.user)) while (t.pl.length < 20 && W.fa.length) { const p = W.players[W.fa.sort((a, b) => ovr(W.players[b]) - ovr(W.players[a]))[ri(0, 20)]]; moveTo(W, p, t, 0, wageAsk(W, p, t), ri(1, 3)); }
+  for (const t of W.teams) if (!(t.mgr && t.mgr.user)) while (t.pl.length < SQUAD_MAX && W.fa.length) {
+    const c = W.fa.map(id => W.players[id]).filter(p => p && !joinBlock(W, t, p)).sort((a, b) => ovr(b) - ovr(a)).slice(0, 20);
+    if (!c.length) break;
+    const p = pick(c); moveTo(W, p, t, 0, wageAsk(W, p, t), ri(1, 3));
+  }
   while (W.fa.length < FA_MIN) { const role = pick(ROLES), age = ri(18, 33); const p = makePlayer(W, pickSpecies(role, 45 + rnd() * 22, age, pick(REGIONS), C), age, { rep: 20 }); W.fa.push(p.id); }
   if (u && userTeam(W)) msg(W, 'board', `Fine della stagione ${W.season}`, `${u.n} chiude ${sum.user.pos}° in ${DIV_NAME[sum.user.obj ? u.div : 0]}. Obiettivo (${W.user.obj.txt}) ${sum.user.ok ? 'raggiunto' : 'mancato'}.`);
+  // i Pokémon unici ritirati quest'anno rinascono nelle giovanili: la specie non sparisce dal mondo
+  const C2 = recount(W);
+  for (const sp of [...new Set(W.reborn || [])]) {
+    if (C2['s' + sp]) continue;
+    const r = rebornAsYouth(W, sp); if (!r) continue;
+    C2['s' + sp] = 1;
+    if (r.t.mgr && r.t.mgr.user) msg(W, 'youth', `Un ritorno nelle giovanili: ${SPECIES[sp].n}`, `Un giovane ${SPECIES[sp].n} (${r.p.age} anni) è entrato nel tuo settore giovanile, dopo il ritiro dell'unico esemplare in attività.`);
+  }
+  W.reborn = [];
   W.summary = sum;
   // pulizia: i ritirati restano solo se compaiono nell'albo d'oro
   const keep = new Set(W.hist.awards.map(a => a.id));
@@ -720,5 +719,6 @@ function retirePlayer(W, p) {
   if (t) { t.pl = t.pl.filter(x => x !== p.id); t.yth = (t.yth || []).filter(x => x !== p.id); t.xi = t.xi.map(x => x === p.id ? null : x); t.bench = t.bench.filter(x => x !== p.id); }
   W.fa = W.fa.filter(x => x !== p.id);
   p.retired = 1; p.team = -2;
+  if (isUnique(p.sp) && !SPECIES[p.sp].leg) (W.reborn ||= []).push(p.sp);
 }
 export { slotLabel, windowOpen };

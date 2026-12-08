@@ -2,11 +2,11 @@
 import { REGIONS, HOME, homeOf, ROLES, ATTR, FORMATIONS, SPECIES, roleFit, roleOvr, TYPES } from './data.js';
 import { rnd, ri, pick, chance, clamp, shuffle, gauss, wpick } from './rng.js';
 
-export let DIVS = +(globalThis.PCM_DIVS || 3);
+export let DIVS = +(globalThis.PCM_DIVS || 4);
 export const TEAMS_PER_DIV = 10;
 export const DIV_NAME = ['Prima Divisione', 'Seconda Divisione', 'Terza Divisione', 'Quarta Divisione', 'Quinta Divisione', 'Sesta Divisione'];
 // OVR medio dei titolari per divisione
-export const DIV_Q = [75, 67, 60, 53, 47, 42];
+export const DIV_Q = [66, 60, 54, 48, 43, 39];
 const DIV_REP = [78, 58, 42, 30, 20, 12];
 
 export const CITIES = {
@@ -29,9 +29,9 @@ export function personName() { return pick(FIRST) + ' ' + pick(LAST); }
 
 // ---------- giocatori ----------
 export function ageMult(age) {
-  if (age < 23) return .86 + .02 * (age - 16);
+  if (age < 23) return .92 + .012 * (age - 16);
   if (age <= 29) return 1;
-  return Math.max(.6, 1 - .03 * (age - 29));
+  return Math.max(.75, 1 - .02 * (age - 29));
 }
 export function attrs(p) {
   const s = SPECIES[p.sp].a, m = ageMult(p.age) * p.tal, o = {};
@@ -52,8 +52,8 @@ export const ovr = p => ovrAt(p, natRole(p));
 export function value(p) {
   const o = ovr(p);
   const af = p.age <= 20 ? 1.6 : p.age <= 23 ? 1.35 : p.age <= 27 ? 1.1 : p.age <= 30 ? .85 : p.age <= 32 ? .55 : .3;
-  const pf = 1 + Math.max(0, p.pot * 3 - trSum(p)) / 60 + (SPECIES[p.sp].evo.length ? .25 : 0);
-  return Math.max(.05, Math.round(Math.pow(Math.max(o - 30, 1) / 10, 2.6) * af * pf * 10) / 10);
+  const pf = 1 + Math.max(0, p.pot * 3 - trSum(p)) / 60 + (isUnique(p.sp) ? .15 : 0);
+  return Math.max(.05, Math.round(Math.pow(Math.max(o - 38, 1) / 10, 2.7) * af * pf * 10) / 10);
 }
 export function askWage(p, rep = 50) {
   return Math.max(.02, Math.round((value(p) * .06 + .03) * (0.8 + rep / 250) * 100) / 100);
@@ -64,7 +64,7 @@ export function makePlayer(W, sp, age, opts = {}) {
     id: W.nextId++, sp, age, tal: clamp(1 + gauss() * .035, .9, 1.1),
     iv: ATTR.map(() => ri(-3, 3)), tr: ATTR.map(() => 0), pot: Math.round(clamp(3 + gauss() * 3 + (age < 21 ? 2 : 0), 0, 12)),
     fit: 100, mor: 65, inj: 0, ban: 0, ycAcc: 0, team: -1, yt: 0, sh: 0,
-    con: { w: 0, y: ri(1, 4) }, evoAge: ri(17, 21) + (SPECIES[sp].sg === 2 ? ri(2, 4) : 0),
+    con: { w: 0, y: ri(1, 4) },
     st: newStats(), car: { ap: 0, g: 0, a: 0, s: 0 }, xp: 0, from: opts.reg || SPECIES[sp].reg
   };
   if (opts.pr) for (let i = 0; i < opts.pr; i++) p.tr[ri(0, ATTR.length - 1)]++;
@@ -79,134 +79,90 @@ export const newStats = () => ({ ap: 0, g: 0, a: 0, yc: 0, rc: 0, rt: 0, mvp: 0,
 let IDX = null;
 function index() {
   if (IDX) return IDX;
-  IDX = { reg: {}, role: {}, all: [] };
+  IDX = { reg: {}, role: {}, all: [], copies: {} };
   for (const s of SPECIES) {
     if (s.leg) continue;
     IDX.all.push(s.id);
     (IDX.reg[homeOf(s.reg) + '|' + s.role] ||= []).push(s.id);
     (IDX.role[s.role] ||= []).push(s.id);
+    if (!isUnique(s.id)) (IDX.copies[s.role] ||= []).push(s.id);
   }
   return IDX;
 }
 
-// ---------- famiglie evolutive e rarità ----------
-// Una famiglia è la linea evolutiva (Gible, Gabite, Garchomp). Le forme regionali sono famiglie a parte;
-// le forme alternative dello stesso Pokémon (Deoxys, Ogerpon...) sono la stessa famiglia.
-let FAM = null;
-function families() {
-  if (FAM) return FAM;
-  const parent = {};
-  for (const s of SPECIES) for (const e of s.evo) if (parent[e] == null) parent[e] = s.id;
-  const root = id => { let r = id, k = 0; while (parent[r] != null && k++ < 5) r = parent[r]; return r; };
-  FAM = { key: [], str: {}, finals: {}, cap: {} };
-  for (const s of SPECIES) {
-    const r = SPECIES[root(s.id)];
-    const k = (r.num || 'id' + r.id) + (r.f ? '_' + r.f : '');
-    FAM.key[s.id] = k;
-    FAM.str[k] = Math.max(FAM.str[k] ?? -99, roleOvr(s.a, s.role));
-    if (!s.evo.length) FAM.finals[k] = (FAM.finals[k] || 0) + 1;
-  }
-  // più la famiglia è forte, meno copie girano per il mondo
-  // ruolo della famiglia = ruolo del suo membro più forte
-  const role = {};
-  for (const s of SPECIES) { const k = FAM.key[s.id]; if (roleOvr(s.a, s.role) >= FAM.str[k] - 1e-9) role[k] = s.role; }
-  const base = {}, supply = {};
-  for (const [k, v] of Object.entries(FAM.str)) { base[k] = rarityCap(v) * Math.min(2, FAM.finals[k] || 1); supply[role[k]] = (supply[role[k]] || 0) + base[k]; }
-  // i ruoli molto richiesti (i portieri: 3 per rosa ma poche specie) hanno tetti più alti, in proporzione
-  const total = Object.values(SQUAD).reduce((a, b) => a + b, 0);
-  for (const [k, b] of Object.entries(base)) {
-    const need = REGIONS.length * DIVS * TEAMS_PER_DIV * 1.45 * SQUAD[role[k]] / total * 24;
-    FAM.cap[k] = Math.max(1, Math.round(b * clamp(need * 1.35 / (supply[role[k]] || 1), 1, 8)));
-  }
-  FAM.role = role;
-  return FAM;
+// ---------- unicità ----------
+// Ogni forma è un Pokémon a sé. Le forme con BST (Pokémon Essentials) da 400 in su e tutti i leggendari
+// esistono in un solo esemplare al mondo; le forme più deboli possono avere più copie e popolano le divisioni basse.
+export const UNIQUE_BST = 400;
+export const COPY_CAP = 14;
+export const isUnique = sp => !!SPECIES[sp].leg || (SPECIES[sp].bst || 0) >= UNIQUE_BST;
+export const capOf = sp => isUnique(sp) ? 1 : COPY_CAP;
+// rosa: al massimo 15 giocatori, al massimo 2 leggendari per club
+export const SQUAD_MAX = 15, SQUAD_MIN = 13, LEG_MAX = 2;
+export const legCount = (W, t) => t.pl.concat(t.yth || []).filter(id => W.players[id] && SPECIES[W.players[id].sp].leg).length;
+// può il club `t` prendere `p` in prima squadra? null se sì, altrimenti il motivo
+export function joinBlock(W, t, p) {
+  if (t.pl.length >= SQUAD_MAX) return `La rosa di ${t.n} è al completo (${SQUAD_MAX} giocatori).`;
+  if (SPECIES[p.sp].leg && !t.pl.concat(t.yth || []).includes(p.id) && legCount(W, t) >= LEG_MAX) return `${t.n} ha già ${LEG_MAX} leggendari.`;
+  return null;
 }
-export function rarityCap(str) {
-  return Math.round(clamp(16 * Math.exp(-(str - 60) / 9), 1, 40));
-}
-export const famKey = sp => families().key[sp];
-export const famCap = sp => { const F = families(), k = F.key[sp]; return SPECIES[sp].leg ? 1 : F.cap[k]; };
-const PRE = new Set();
-function hasPre(id) { if (!PRE.size) for (const x of SPECIES) for (const e of x.evo) PRE.add(e); return PRE.has(id); }
-export const famStr = sp => families().str[families().key[sp]];
-// quante copie di ogni famiglia esistono adesso (giocatori in attività)
+// quanti esemplari di ogni forma esistono adesso (giocatori in attività)
 export function recount(W) {
   const c = {};
-  for (const p of Object.values(W.players)) if (!p.retired) { const k = famKey(p.sp); c[k] = (c[k] || 0) + 1; c['s' + p.sp] = (c['s' + p.sp] || 0) + 1; }
+  for (const p of Object.values(W.players)) if (!p.retired) c['s' + p.sp] = (c['s' + p.sp] || 0) + 1;
   W.spc = c;
   return c;
 }
 export function legendaries(reg) { return SPECIES.filter(s => s.leg && (!reg || s.reg === reg)).map(s => s.id); }
 
 // sceglie una specie con ruolo naturale `role` che a quell'età renda vicino a `target`;
-// con `C` (copie per famiglia) rispetta il tetto di rarità e preferisce le famiglie meno diffuse
+// con `C` (esemplari per forma) rispetta l'unicità e distribuisce le copie
 export function pickSpecies(role, target, age, reg, C) {
-  const I = index(), F = C ? families() : null;
-  let pool = (reg && chance(.8) && I.reg[reg + '|' + role]) || I.role[role];
+  const I = index();
+  const pool = (reg && chance(.75) && I.reg[reg + '|' + role]) || I.role[role];
   const m = ageMult(age);
+  const free = id => !C || (C['s' + id] || 0) < capOf(id);
   let best = null, bs = 1e9;
   for (let k = 0; k < 40; k++) {
-    let id = pick(pool);
-    if (C) { const fk = F.key[id]; if ((C[fk] || 0) >= F.cap[fk]) continue; }
-    const s = SPECIES[id];
-    // i giovani sono soprattutto forme non evolute: contano per quello che diventeranno dopo l'evoluzione
-    const young = age <= 20;
-    const o = young && s.evo.length ? famStr(id) * m - 6 : roleOvr(s.a, role) * m;
-    const stagePen = young ? (s.evo.length ? -4 : hasPre(id) ? 8 : 0) : (s.evo.length && age >= 24 ? 10 : 0);
-    const crowd = C ? ((C[F.key[id]] || 0) ? (C[F.key[id]] || 0) / F.cap[F.key[id]] * 5 : -3) + (C['s' + id] ? 0 : -4) : 0;
-    const d = Math.abs(o - target) + stagePen + crowd + rnd() * 3;
+    const id = pick(pool);
+    if (!free(id)) continue;
+    const n = C ? C['s' + id] || 0 : 0;
+    // le forme uniche ancora libere hanno la precedenza; le copie si spargono
+    const crowd = C ? (isUnique(id) ? -3 : n * .9) : 0;
+    const d = Math.abs(roleOvr(SPECIES[id].a, role) * m - target) + crowd + rnd() * 3;
     if (d < bs) { bs = d; best = id; }
   }
   if (best == null) {
-    // tutte le estratte erano esaurite: la famiglia più debole ancora disponibile del ruolo
-    const free = I.role[role].filter(id => !C || (C[F.key[id]] || 0) < F.cap[F.key[id]]);
-    best = free.length ? free.reduce((a, b) => Math.abs(roleOvr(SPECIES[a].a, role) * m - target) < Math.abs(roleOvr(SPECIES[b].a, role) * m - target) ? a : b) : pick(pool);
+    const all = I.role[role].filter(free);
+    best = all.length ? all.reduce((a, b) => Math.abs(roleOvr(SPECIES[a].a, role) * m - target) <= Math.abs(roleOvr(SPECIES[b].a, role) * m - target) ? a : b) : pick(I.copies[role]);
   }
-  if (C) { const fk = F.key[best]; C[fk] = (C[fk] || 0) + 1; C['s' + best] = (C['s' + best] || 0) + 1; }
+  if (C) C['s' + best] = (C['s' + best] || 0) + 1;
   return best;
 }
 
-// i leggendari sono unici: ogni famiglia leggendaria esiste in un solo esemplare
-export function legendaryFamilies() {
-  const F = families(), out = {};
-  for (const s of SPECIES) if (s.leg) (out[F.key[s.id]] ||= []).push(s.id);
-  return out;
-}
-export function makeLegend(W, members, age) {
-  const fin = members.filter(id => !SPECIES[id].evo.length);
-  const base = members.filter(id => SPECIES[id].evo.length);
-  const sp = age < 20 && base.length ? pick(base) : pick(fin.length ? fin : members);
+export function makeLegend(W, sp, age) {
   const p = makePlayer(W, sp, age, { reg: SPECIES[sp].reg, rep: 90 });
   p.leg = 1; p.pot = Math.max(p.pot, 6);
   return p;
 }
-
-const SQUAD = { POR: 3, DC: 4, TER: 4, MED: 2, CC: 3, TRQ: 2, ALA: 3, ATT: 3 };
-
-function makeSquadPlayer(W, team, q, role, i, n) {
-  const age = i === 0 ? ri(23, 31) : ri(17, 33);
-  const starter = i < Math.ceil(n / 2);
-  const target = q + (starter ? 2 : -5) + gauss() * 4 - (age < 21 ? 4 : 0);
-  const sp = pickSpecies(role, target, age, team.reg, W.spc || (W.spc = {}));
-  const p = makePlayer(W, sp, age, { reg: team.reg, rep: team.rep, pr: ri(0, 3) });
-  p.team = team.id;
-  return p.id;
+// un club della regione di casa della specie che può accogliere un giovane (e un leggendario, se lo è)
+export function youthHome(W, sp) {
+  const reg = homeOf(SPECIES[sp].reg);
+  let ts = W.teams.filter(t => t.reg === reg && (!SPECIES[sp].leg || legCount(W, t) < LEG_MAX));
+  if (!ts.length) ts = W.teams.filter(t => !SPECIES[sp].leg || legCount(W, t) < LEG_MAX);
+  return ts.length ? W.teams[wpick(ts.map(t => t.id), ts.map(t => t.fac.yo + 1))] : null;
 }
-export function makeSquad(W, team, q) {
-  const C = W.spc || (W.spc = {});
-  const out = [];
-  for (const [role, n] of Object.entries(SQUAD)) {
-    for (let i = 0; i < n; i++) {
-      const age = i === 0 ? ri(23, 31) : ri(17, 33);
-      const starter = i < Math.ceil(n / 2);
-      const target = q + (starter ? 2 : -5) + gauss() * 4 - (age < 21 ? 4 : 0);
-      const sp = pickSpecies(role, target, age, team.reg, C);
-      const p = makePlayer(W, sp, age, { reg: team.reg, rep: team.rep, pr: ri(0, 3) });
-      p.team = team.id; out.push(p.id);
-    }
-  }
-  return out;
+// un Pokémon unico che si ritira torna, giovanissimo, nelle giovanili di un club
+export function rebornAsYouth(W, sp) {
+  const t = youthHome(W, sp); if (!t) return null;
+  const p = SPECIES[sp].leg ? makeLegend(W, sp, ri(15, 17)) : makePlayer(W, sp, ri(15, 17), { reg: t.reg, rep: 10 });
+  p.pot = Math.round(clamp(Math.max(p.pot, 5 + gauss() * 3 + t.fac.yo), 1, 14));
+  p.team = t.id; p.yt = 1; p.con = { w: SPECIES[sp].leg ? .05 : .02, y: 3 };
+  t.yth = (t.yth || []).concat(p.id);
+  return { p, t };
 }
+
+export const SQUAD = { POR: 2, DC: 3, TER: 2, MED: 1, CC: 2, TRQ: 1, ALA: 2, ATT: 2 };
 
 export function makeYouth(W, team, n, qual = 0) {
   const ids = [], C = W.spc || recount(W);
@@ -222,27 +178,62 @@ export function makeYouth(W, team, n, qual = 0) {
   return ids;
 }
 
-// ogni leggendario va a un club della sua regione (più spesso in prima divisione), uno per club;
-// quelli che avanzano restano svincolati
+// all'inizio esiste circa un leggendario ogni quattro club, in un club della sua regione (più spesso
+// in prima divisione); gli altri compariranno negli anni nelle giovanili
 function placeLegends(W) {
-  const fams = legendaryFamilies();
-  const taken = new Set();
-  // all'inizio ne esiste circa uno ogni quattro club: gli altri compariranno negli anni nelle giovanili
-  for (const [k, members] of shuffle(Object.entries(fams)).slice(0, Math.round(W.teams.length / 4))) {
-    const reg = homeOf(SPECIES[members[0]].reg);
-    const ids = W.regions[reg].divs.flatMap((ids, d) => ids.map(id => [id, [6, 3, 1.5, 1, 1, 1][d]])).filter(([id]) => !taken.has(id));
-    const p = makeLegend(W, members, ri(22, 29));
-    W.spc[k] = 1;
+  for (const sp of shuffle(legendaries()).filter(sp => !W.spc['s' + sp]).slice(0, Math.round(W.teams.length / 4))) {
+    const reg = homeOf(SPECIES[sp].reg);
+    const ids = W.regions[reg].divs.flatMap((ids, d) => ids.map(id => [id, [6, 3, .5, .2, .1, .1][d]])).filter(([id]) => legCount(W, W.teams[id]) === 0);
+    const p = makeLegend(W, sp, ri(22, 29));
+    W.spc['s' + sp] = 1;
     if (!ids.length || rnd() < .12) { W.fa.push(p.id); continue; }
     const t = W.teams[wpick(ids.map(x => x[0]), ids.map(x => x[1] * (W.teams[x[0]].rep / 50)))];
-    taken.add(t.id);
+    // il leggendario prende il posto del giocatore più debole del suo ruolo
+    const out = t.pl.map(id => W.players[id]).filter(x => natRole(x) === SPECIES[sp].role).sort((a, b) => ovr(a) - ovr(b))[0];
+    if (out) { t.pl = t.pl.filter(id => id !== out.id); out.team = -1; W.fa.push(out.id); }
     p.team = t.id; p.con.y = ri(2, 4); t.pl.push(p.id);
+  }
+}
+// Le rose iniziali: per ogni ruolo si ordinano i posti (dalla prima divisione in giù, titolari prima delle
+// riserve) e gli esemplari disponibili (ogni forma unica una volta, le forme deboli in più copie) dal più
+// forte al più debole, con un po' di rumore; poi si abbinano, preferendo Pokémon della regione del club.
+function fillSquads(W) {
+  const C = W.spc;
+  const I = index();
+  for (const role of ROLES) {
+    const n = SQUAD[role];
+    const slots = [];
+    for (const t of W.teams) for (let i = 0; i < n; i++) slots.push({ t, i, k: t._q + (i < Math.ceil(n / 2) ? 2 : -2) + gauss() * 3 });
+    slots.sort((a, b) => b.k - a.k);
+    const uniq = shuffle(I.role[role].filter(id => isUnique(id)));
+    // una piccola parte delle forme uniche parte dalle giovanili o dagli svincolati
+    const spare = uniq.splice(0, Math.round(uniq.length * .1));
+    const copies = I.copies[role] || [];
+    const need = Math.max(0, slots.length - uniq.length);
+    const byStr = copies.slice().sort((a, b) => roleOvr(SPECIES[b].a, role) - roleOvr(SPECIES[a].a, role));
+    const inst = uniq.slice();
+    for (let j = 0; j < need; j++) inst.push(byStr[j % byStr.length]);
+    const ranked = inst.map(id => [id, roleOvr(SPECIES[id].a, role) + gauss() * 4]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+    for (const sl of slots) {
+      const w = ranked.slice(0, 6);
+      let j = w.findIndex(id => homeOf(SPECIES[id].reg) === sl.t.reg);
+      if (j < 0) j = 0;
+      const sp = ranked.splice(j, 1)[0];
+      const age = sl.i === 0 ? ri(23, 31) : ri(18, 33);
+      const p = makePlayer(W, sp, age, { reg: sl.t.reg, rep: sl.t.rep, pr: ri(0, 3) });
+      p.team = sl.t.id; sl.t.pl.push(p.id);
+      C['s' + sp] = (C['s' + sp] || 0) + 1;
+    }
+    spare.forEach((sp, j) => {
+      if (j % 3 === 0) { const p = makePlayer(W, sp, ri(20, 31), { rep: 20 }); W.fa.push(p.id); C['s' + sp] = 1; }
+      else { const r = rebornAsYouth(W, sp); if (r) C['s' + sp] = 1; }
+    });
   }
 }
 function teamColors() { const c = shuffle(COLORS.slice()); return [c[0], c[1] === c[0] ? c[2] : c[1]]; }
 
 export function makeWorld(seedVal) {
-  const W = { v: 3, spc: {}, seed: seedVal, nextId: 1, season: 1, week: 0, phase: 'pre', players: {}, teams: [], regions: {}, comps: {}, news: [], hist: { champions: [], cups: [], euro: [], types: [], awards: [] }, fa: [], user: null, nat: {}, calendar: [] };
+  const W = { v: 4, spc: {}, seed: seedVal, nextId: 1, season: 1, week: 0, phase: 'pre', players: {}, teams: [], regions: {}, comps: {}, news: [], hist: { champions: [], cups: [], euro: [], types: [], awards: [] }, fa: [], user: null, nat: {}, calendar: [] };
   let tid = 0;
   for (const reg of REGIONS) {
     const cities = Object.keys(HOME).filter(r => HOME[r] === reg).flatMap(r => CITIES[r]);
@@ -263,7 +254,7 @@ export function makeWorld(seedVal) {
         const rep = Math.round(clamp(DIV_REP[d] + gauss() * 6, 5, 98));
         const t = {
           id: tid++, n, city, sh: (city.replace(/[^A-Za-z]/g, '').slice(0, 3)).toUpperCase(), reg, div: d, c1, c2,
-          crest: ri(0, 5), rep, bal: Math.round((DIV_Q[d] - 40) ** 1.8 / 4 * (0.6 + rnd() * .8) * 10) / 10,
+          crest: ri(0, 5), rep, bal: Math.round([140, 45, 16, 7, 4, 3][d] * (0.6 + rnd() * .8) * 10) / 10,
           stad: Math.round((DIV_REP[d] * 600 + ri(-3000, 3000)) / 500) * 500,
           fac: { st: clamp(5 - d + ri(-1, 0), 1, 5), tr: clamp(5 - d + ri(-1, 0), 1, 5), yo: clamp(ri(1, 5) - (d > 2 ? 1 : 0), 1, 5) },
           tac: { f: pick(Object.keys(FORMATIONS)), style: pick(['equilibrato', 'equilibrato', 'offensivo', 'difensivo', 'possesso', 'contropiede', 'pressing']), tempo: 1, line: 1, press: 1, pen: null, fk: null, cap: null },
@@ -271,20 +262,15 @@ export function makeWorld(seedVal) {
           pl: [], yth: [], xi: [], bench: []
         };
         t.stad = Math.max(1500, t.stad);
-        t._q = DIV_Q[d] + gauss() * 2.5 + (i < 2 ? 2 : 0);
+        t._q = DIV_Q[d] + gauss() * 2 + (i < 2 ? 2 : 0);
         W.teams.push(t);
         ids.push(t.id);
       }
       W.regions[reg].divs.push(ids);
     }
   }
-  // le rose si riempiono dalla prima divisione in giù, alternando le regioni: così i Pokémon più rari
-  // finiscono soprattutto nei club migliori, senza favorire una regione
-  for (let d = 0; d < DIVS; d++) {
-    const ts = shuffle(W.teams.filter(t => t.div === d));
-    for (const [role, n] of Object.entries(SQUAD)) for (let i = 0; i < n; i++) for (const t of ts) t.pl.push(makeSquadPlayer(W, t, t._q, role, i, n));
-  }
-  for (const t of W.teams) { delete t._q; t.yth = makeYouth(W, t, ri(3, 5)); }
+  fillSquads(W);
+  for (const t of W.teams) { delete t._q; t.yth = makeYouth(W, t, ri(2, 4)); }
   placeLegends(W);
   // svincolati
   for (let i = 0; i < REGIONS.length * DIVS * 5; i++) {
@@ -292,7 +278,7 @@ export function makeWorld(seedVal) {
     const p = makePlayer(W, pickSpecies(role, 40 + rnd() * 25, age, pick(REGIONS), W.spc), age, { rep: 20 });
     W.fa.push(p.id);
   }
-  for (const t of W.teams) autoPick(W, t);
+  for (const t of W.teams) bestFormation(W, t);
   return W;
 }
 
@@ -329,6 +315,11 @@ export function autoPick(W, t, keepUser) {
     const c = xi.filter(Boolean).map(id => W.players[id]).sort((a, b) => b.age - a.age)[0];
     t.tac.cap = c ? c.id : null;
   }
+}
+// il modulo che rende di più con la rosa a disposizione (fra i tre migliori, uno a caso)
+export function bestFormation(W, t) {
+  const r = Object.keys(FORMATIONS).map(f => { t.tac.f = f; autoPick(W, t); return [f, teamOvr(W, t) + rnd() * 1.5]; }).sort((a, b) => b[1] - a[1]);
+  t.tac.f = pick(r.slice(0, 2))[0]; autoPick(W, t);
 }
 export function teamOvr(W, t) {
   const slots = slotsOf(t.tac.f);
