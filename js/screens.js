@@ -2,7 +2,7 @@
 import { SPECIES, REGIONS, ROLES, ROLE_NAME, ATTR, ATTR_NAME, FORMATIONS, TYPES, WEATHER } from './data.js';
 import { DIV_NAME, DIVS, SQUAD_MAX, SQUAD_MIN, isUnique, joinBlock, ovr, ovrAt, natRole, value, attrs, teamOvr, autoPick, slotsOf, available, trSum } from './world.js';
 import { STYLES, DIALS, traitsOf, TRAITS } from './engine.js';
-import { team, leagueId, cupId, CL, EL, TC, sortTable, fixturesFor, slotLabel, windowOpen, compWinner } from './comps.js';
+import { team, leagueId, cupId, playoffId, CL, EL, TC, sortTable, fixturesFor, slotLabel, windowOpen, compWinner } from './comps.js';
 import { userTeam, slotCode, FOCUS, INTENSITY, STAFF_ROLES, makeStaff, evaluateBid, evaluateContract, wageAsk, moveTo, release, renew, acceptBid, takeJob, applyJob, msg, news, sellerMin, fixXI, assignNumbers, TV, sack, PRIZE_POS, CUP_PRIZE, CUP_RUNNER, EURO_PRIZE, EURO_RUNNER, BOARD, PROMO_BONUS, boardGrant, courseCost, courseWeeks } from './season.js';
 import { esc, kit, sprite, types, typeTag, ovrBox, ovrShown, potShown, money, stars, crest, tLink, tName, know, roleTag, status, bar, fitCol, modal, closeModal, toast, pName, spName } from './ui.js';
 import { pack } from './store.js';
@@ -304,7 +304,9 @@ A.frDel = el => { const Wd = W(); Wd.fr = (Wd.fr || []).filter(f => !(f.slot ===
 // ---------- COMPETIZIONI ----------
 function leagueTable(Wd, c, only, compact) {
   const order = sortTable(c.tab, c.teams), me = Wd.user.team;
-  const zone = i => c.div === 0 ? (i < 3 ? 'z1' : i < 8 ? 'z2' : i >= order.length - 2 ? 'z3' : '') : (i < 2 ? 'z1' : c.div < DIVS - 1 && i >= order.length - 2 ? 'z3' : '');
+  // zone: promozione diretta, spareggi (seconda e penultima), retrocessione diretta; in Prima le coppe
+  const n = order.length, last = c.div === DIVS - 1;
+  const zone = i => c.div < 0 ? '' : c.div === 0 ? (i < 3 ? 'z1' : i < 8 ? 'z2' : i === n - 2 ? 'z4' : i === n - 1 ? 'z3' : '') : (i === 0 ? 'z1' : i === 1 ? 'z4' : !last && i === n - 2 ? 'z4' : !last && i === n - 1 ? 'z3' : '');
   return `<div class="tw"><table><thead><tr><th class="r">#</th><th>Squadra</th><th class="r">G</th>${compact ? '' : '<th class="r">V</th><th class="r">N</th><th class="r">P</th><th class="r">GF</th><th class="r">GS</th>'}<th class="r">DR</th><th class="r">Pt</th>${compact ? '' : '<th>Forma</th>'}</tr></thead><tbody>${order.map((id, i) => {
     if (only && !only.includes(id)) return '';
     const r = c.tab[id];
@@ -331,21 +333,22 @@ SCREENS.competizioni = g => {
   const defId = u ? leagueId(u.reg, u.div) : leagueId('Kanto', 0);
   const id = g.arg && Wd.comps[g.arg] !== undefined ? g.arg : defId;
   const c = Wd.comps[id];
-  const reg = c && c.reg ? c.reg : (id.startsWith('L:') || id.startsWith('C:') ? id.split(':')[1] : null);
+  const reg = c && c.reg ? c.reg : (/^[LCS]:/.test(id) ? id.split(':')[1] : null);
   const tabs = `<div class="row">${[[CL, 'Lega dei Campioni'], [EL, 'Coppa delle Regioni'], [TC, 'Coppa dei Tipi']].map(([k, l]) => `<button class="btn sm ${id === k ? 'pri' : ''}" data-act="nav" data-v="competizioni" data-arg="${k}">${l}</button>`).join('')}</div>
    <div class="row">${REGIONS.map(r => `<button class="btn sm ${reg === r ? 'pri' : ''}" data-act="nav" data-v="competizioni" data-arg="${leagueId(r, 0)}">${r}</button>`).join('')}</div>
-   ${reg ? `<div class="row">${DIV_NAME.slice(0, DIVS).map((d, i) => `<button class="btn sm ${id === leagueId(reg, i) ? 'pri' : ''}" data-act="nav" data-v="competizioni" data-arg="${leagueId(reg, i)}">${d}</button>`).join('')}<button class="btn sm ${id === cupId(reg) ? 'pri' : ''}" data-act="nav" data-v="competizioni" data-arg="${cupId(reg)}">Coppa di ${reg}</button></div>` : ''}`;
+   ${reg ? `<div class="row">${DIV_NAME.slice(0, DIVS).map((d, i) => `<button class="btn sm ${id === leagueId(reg, i) ? 'pri' : ''}" data-act="nav" data-v="competizioni" data-arg="${leagueId(reg, i)}">${d}</button>`).join('')}<button class="btn sm ${id === cupId(reg) ? 'pri' : ''}" data-act="nav" data-v="competizioni" data-arg="${cupId(reg)}">Coppa di ${reg}</button>${Wd.comps[playoffId(reg)] ? `<button class="btn sm ${id === playoffId(reg) ? 'pri' : ''}" data-act="nav" data-v="competizioni" data-arg="${playoffId(reg)}">Spareggi</button>` : ''}</div>` : ''}`;
   let body = '';
   if (!c) body = `<div class="card"><h3>Coppa dei Tipi</h3><p class="mut">Il torneo fra le 18 nazionali, una per ogni tipo principale, si gioca a fine stagione. Le convocazioni arrivano all'inizio del torneo: i migliori Pokémon di ogni tipo, ovunque giochino.</p>${Wd.hist.types.length ? `<p>Ultima vincitrice: <b>${esc(Wd.hist.types.at(-1).wn || 'Nazionale')}</b></p>` : ''}</div>`;
   else if (c.t === 'L') {
     const rounds = c.res.map((r, i) => [i, r]).filter(([, r]) => r && r.length);
     const ri = g.round ?? (rounds.length ? rounds.at(-1)[0] : 0);
     const res = c.res[ri] || [];
-    body = `<h2>${esc(c.n)}</h2><div class="grid g2"><div>${leagueTable(Wd, c)}<p class="mut" style="font-size:13px">${c.div === 0 ? 'Verde: Lega dei Campioni · blu: Coppa delle Regioni · rosso: retrocessione' : c.div < DIVS - 1 ? 'Verde: promozione · rosso: retrocessione' : 'Verde: promozione'}</p></div>
+    body = `<h2>${esc(c.n)}</h2><div class="grid g2"><div>${leagueTable(Wd, c)}<p class="mut" style="font-size:13px">${c.div === 0 ? 'Verde: Lega dei Campioni · blu: Coppa delle Regioni · giallo: spareggio salvezza · rosso: retrocessione' : c.div < DIVS - 1 ? 'Verde: promozione diretta · giallo: spareggi (la seconda per salire, la penultima per restare) · rosso: retrocessione' : 'Verde: promozione diretta · giallo: spareggio promozione'}</p></div>
      <div class="grid" style="align-content:start"><div class="card"><div class="row sp"><h3>Giornata ${ri + 1}</h3><div class="row"><button class="btn sm" data-act="round" data-d="-1">◂</button><button class="btn sm" data-act="round" data-d="1">▸</button></div></div>
      ${res.length ? `<table><tbody>${res.map(m => `<tr><td class="r">${esc(tName(Wd, m.h))}</td><td class="c num"><b>${m.hg}-${m.ag}</b></td><td>${esc(tName(Wd, m.a))}</td></tr>`).join('')}</tbody></table>` : `<table><tbody>${(c.rounds[ri] || []).map(([h, a]) => `<tr><td class="r">${esc(tName(Wd, h))}</td><td class="c mut">vs</td><td>${esc(tName(Wd, a))}</td></tr>`).join('')}</tbody></table>`}</div>
      <div class="card"><h3>Marcatori</h3>${scorers(Wd, c.teams)}</div></div></div>`;
-  } else if (c.t === 'K') body = `<h2>${esc(c.n)}</h2><p class="mut">Tutti i ${c.teams.length} club della regione, gara secca e sorteggio libero: gioca in casa la squadra di divisione più bassa. Le ultime 16 partono dal turno preliminare.</p>${koView(Wd, c.rounds.slice().reverse(), true)}`;
+  } else if (c.t === 'S') body = `<h2>${esc(c.n)}</h2><p class="mut">La penultima di ogni divisione sfida la seconda della divisione sotto, andata e ritorno: l'andata si gioca in casa della squadra della divisione inferiore. Con il risultato complessivo in parità si tirano i rigori. Chi vince gioca la prossima stagione nella divisione superiore.</p>${koView(Wd, [{ n: 'Spareggi', ties: c.ko[0].ties }], true)}`;
+  else if (c.t === 'K') body = `<h2>${esc(c.n)}</h2><p class="mut">Tutti i ${c.teams.length} club della regione, gara secca e sorteggio libero: gioca in casa la squadra di divisione più bassa. Le ultime 16 partono dal turno preliminare.</p>${koView(Wd, c.rounds.slice().reverse(), true)}`;
   else {
     body = `<h2>${esc(c.n)}</h2><h3>Fase a gironi</h3><div class="grid g3">${c.groups.map((gr, i) => `<div class="card" style="padding:10px"><h4>Gruppo ${String.fromCharCode(65 + i)}</h4>${leagueTable(Wd, { ...gr, div: -1 }, null, true)}</div>`).join('')}</div><h3>Eliminazione diretta</h3>${koView(Wd, c.ko)}`;
     if (c.nat) body += `<h3>Le nazionali</h3><div class="grid g4">${Wd.nat.map(t => `<button class="card" style="text-align:left;cursor:pointer" data-act="natTeam" data-id="${t.id}"><div class="row">${crest(t, 30)}<b>${esc(t.n)}</b></div><span class="mut">Forza ${t.rep} · ${esc(t.tac.f)}</span></button>`).join('')}</div>`;
@@ -377,7 +380,7 @@ SCREENS.mercato = g => {
       <label class="f">Valore max (M)<input type="number" min="0" value="${f.max}" data-ch="mf" data-k="max"></label>
       <label class="f">Valutazione min<input type="number" min="0" max="99" value="${f.min}" data-ch="mf" data-k="min"></label>
       <label class="f">Età max<input type="number" min="15" max="45" value="${f.age}" data-ch="mf" data-k="age"></label>
-      <button class="btn ${f.fa ? 'pri' : ''}" data-act="mfa">Solo svincolati</button><button class="btn ${f.ls ? 'pri' : ''}" data-act="mfl">Solo in vendita</button><button class="btn ghost" data-act="nav" data-v="trasferimenti">Centro trasferimenti</button></div>
+      <button class="btn ${f.fa ? 'pri' : ''}" data-act="mfa">Solo svincolati</button><button class="btn ${f.ls ? 'pri' : ''}" data-act="mfl">Solo in vendita</button><button class="btn ghost" data-act="nav" data-v="trasferimenti">Centro trasferimenti</button></div>${f.fa ? '<p class="mut" style="margin:0"><small>Senza cartellino da pagare, gli svincolati giovani chiedono stipendi alti (quasi il doppio fino a 23 anni). Dai 29 anni chi resta senza squadra perde qualità ogni estate.</small></p>' : ''}
     <p class="mut" style="margin:0">${total} giocatori trovati${total > 120 ? ', mostro i primi 120' : ''}. Nelle regioni poco osservate la valutazione è una forbice: manda l'osservatore dalla schermata Staff.</p>
     <div class="tw" style="max-height:640px"><table><thead><tr><th>Pokémon</th><th>Club</th><th>Ruolo</th><th class="r">Età</th><th class="c">Val</th><th>Pot</th><th class="r">Valore</th><th class="r">Stip.</th></tr></thead><tbody>${l.map(p => `<tr class="click" data-act="player" data-id="${p.id}"><td><span class="pn">${sprite(p.sp)}<b>${esc(pName(p))}</b></span></td><td>${p.team >= 0 ? esc(tName(Wd, p.team)) : '<span class="mut">Svincolato</span>'}</td><td>${roleTag(natRole(p))}</td><td class="r">${p.age}</td><td class="c">${ovrShown(Wd, p)}</td><td>${potShown(Wd, p)}</td><td class="r">${know(Wd, p) >= 40 ? money(value(p)) : '?'}</td><td class="r">${money(p.con.w)}</td></tr>`).join('')}</tbody></table></div>
     <div class="card"><h3>I tuoi giocatori in vendita</h3>${listed.length ? listed.map(p => `<span class="pill" data-act="player" data-id="${p.id}" style="cursor:pointer">${esc(pName(p))} · ${money(p.list)}</span>`).join(' ') : '<p class="mut" style="margin:0">Nessuno. Metti in vendita un giocatore dalla sua scheda: le offerte arriveranno nella posta.</p>'}</div>`;

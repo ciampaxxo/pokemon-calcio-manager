@@ -8,11 +8,27 @@ export const CL = 'E:CL', EL = 'E:EL', TC = 'T';
 export const COMP_NAME = { [CL]: 'Lega dei Campioni', [EL]: 'Coppa delle Regioni', [TC]: 'Coppa dei Tipi' };
 export const cupId = reg => 'C:' + reg;
 export const leagueId = (reg, d) => 'L:' + reg + ':' + d;
+export const playoffId = reg => 'S:' + reg;
+export const LAST_ROUND = 18;
+// spareggi di fine campionato: la penultima di ogni divisione contro la seconda della divisione sotto,
+// andata in casa della squadra della divisione inferiore, ritorno in casa di quella superiore
+export function setupPlayoffs(W) {
+  for (const reg of REGIONS) {
+    const ties = [];
+    for (let d = 0; d < DIVS - 1; d++) {
+      const up = W.comps[leagueId(reg, d)], lo = W.comps[leagueId(reg, d + 1)];
+      if (!up || !lo) continue;
+      const ou = sortTable(up.tab, up.teams), ol = sortTable(lo.tab, lo.teams);
+      ties.push({ a: ol[1], b: ou[ou.length - 2], d });
+    }
+    W.comps[playoffId(reg)] = { id: playoffId(reg), t: 'S', n: `Spareggi di ${reg}`, reg, teams: ties.flatMap(t => [t.a, t.b]), ko: [{ n: 'Spareggio', legs: 2, ties }] };
+  }
+}
 
 export function buildCalendar() {
   return ['P1', 'P2', 'P3', 'P4',
     'L1', 'L2', 'C1', 'E1', 'L3', 'L4', 'C2', 'E2', 'L5', 'L6', 'E3', 'L7', 'C3', 'L8', 'E4', 'L9', 'L10', 'E5', 'L11', 'C4', 'L12', 'E6',
-    'L13', 'L14', 'E7', 'L15', 'E8', 'C5', 'L16', 'E9', 'L17', 'E10', 'L18', 'C6', 'E11',
+    'L13', 'L14', 'E7', 'L15', 'E8', 'C5', 'L16', 'E9', 'L17', 'E10', 'L18', 'C6', 'E11', 'S1', 'S2',
     'T1', 'T2', 'T3', 'T4', 'T5', 'T6'];
 }
 export function slotLabel(s) {
@@ -22,6 +38,7 @@ export function slotLabel(s) {
     case 'L': return `Campionato, giornata ${n}`;
     case 'C': return 'Coppa nazionale, ' + CUP_ROUNDS[n - 1].toLowerCase();
     case 'E': return n <= 6 ? `Coppe internazionali, gironi ${n}ª giornata` : ['Quarti (andata)', 'Quarti (ritorno)', 'Semifinali (andata)', 'Semifinali (ritorno)', 'Finale'][n - 7] + ' delle coppe internazionali';
+    case 'S': return `Spareggio promozione-retrocessione (${n === 1 ? 'andata' : 'ritorno'})`;
     case 'T': return n <= 3 ? `Coppa dei Tipi, gironi ${n}ª giornata` : ['Coppa dei Tipi, quarti', 'Coppa dei Tipi, semifinali', 'Coppa dei Tipi, finale'][n - 4];
   }
   return s;
@@ -161,6 +178,11 @@ export function fixturesFor(W, slot) {
     for (const c of Object.values(W.comps)) if (c && c.t === 'L') for (const [h, a] of c.rounds[n - 1] || []) out.push({ c: c.id, h, a, r: n - 1 });
   } else if (k === 'C') {
     for (const c of Object.values(W.comps)) if (c && c.t === 'K') { const R = c.rounds[n - 1]; if (R) R.ties.forEach((t, i) => out.push({ c: c.id, h: t.a, a: t.b, ko: 1, ri: n - 1, ti: i, neutral: n === CUP_ROUNDS.length })); }
+  } else if (k === 'S') {
+    for (const c of Object.values(W.comps)) if (c && c.t === 'S') {
+      const leg = n - 1;
+      c.ko[0].ties.forEach((t, i) => out.push({ c: c.id, h: leg ? t.b : t.a, a: leg ? t.a : t.b, ko: 1, ri: 0, ti: i, leg, legs: 2 }));
+    }
   } else if (k === 'E' || k === 'T') {
     const ids = k === 'E' ? [CL, EL] : [TC];
     const groupRounds = k === 'E' ? 6 : 3;
@@ -210,6 +232,7 @@ export function needsShootout(W, fx, r) {
 // sorteggi dopo uno slot
 export function afterSlot(W, slot) {
   const k = slot[0], n = +slot.slice(1);
+  if (k === 'L' && n === LAST_ROUND) setupPlayoffs(W);
   if (k === 'C') {
     for (const c of Object.values(W.comps)) if (c && c.t === 'K') {
       const R = c.rounds[n - 1]; if (!R || n >= CUP_ROUNDS.length) continue;
@@ -251,13 +274,13 @@ export function afterSlot(W, slot) {
   }
 }
 export function compWinner(c) {
-  if (!c || c.t === 'F') return null;
+  if (!c || c.t === 'F' || c.t === 'S') return null;
   if (c.t === 'L') return sortTable(c.tab, c.teams)[0];
   const R = c.t === 'K' ? c.rounds[c.rounds.length - 1] : c.ko[c.ko.length - 1];
   return R && R.ties.length === 1 && R.ties[0].w != null ? R.ties[0].w : null;
 }
 export function compRunnerUp(c) {
-  if (!c || c.t === 'F') return null;
+  if (!c || c.t === 'F' || c.t === 'S') return null;
   if (c.t === 'L') return sortTable(c.tab, c.teams)[1];
   const R = c.t === 'K' ? c.rounds[c.rounds.length - 1] : c.ko[c.ko.length - 1];
   if (!R || R.ties.length !== 1 || R.ties[0].w == null) return null;

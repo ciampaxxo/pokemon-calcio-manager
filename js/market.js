@@ -4,7 +4,7 @@
 // Ogni club rispetta un minimo di giocatori per reparto; la dirigenza dell'utente fissa un budget per
 // il mercato e uno per gli stipendi.
 import { SPECIES, ROLES, ROLE_LINE } from './data.js';
-import { ovr, natRole, value, askWage, joinBlock, legCount, LEG_MAX, SQUAD_MIN, SQUAD_MAX, SQUAD, teamOvr } from './world.js';
+import { ovr, natRole, value, askWage, joinBlock, levelBlock, legCount, LEG_MAX, SQUAD_MIN, SQUAD_MAX, SQUAD, teamOvr } from './world.js';
 import { rnd, ri, pick, clamp, shuffle } from './rng.js';
 import { ticketMult, merchYear } from './facilities.js';
 import { TV, TICKET, moveTo, sellerMin, evaluateBid, wageAsk, news, msg, userTeam, money } from './season.js';
@@ -101,6 +101,9 @@ function listSurplus(W, t) {
     const rich = ps.filter(p => !p.list && canLose(W, t, p)).sort((a, b) => b.con.w - a.con.w)[0];
     if (rich) rich.list = Math.max(.05, Math.round(value(rich) * .8 * 10) / 10);
   }
+  // chi è troppo forte per la squadra chiede di andare via: il club lo mette in vendita
+  const lvl = teamOvr(W, t);
+  for (const p of ps) if (!p.list && p.age <= 30 && ovr(p) >= lvl + 8 && rnd() < .12 && canLose(W, t, p)) p.list = Math.max(.05, Math.round(value(p) * 1.05 * 10) / 10);
   ps.forEach((p, i) => {
     if (p.list) { if (rnd() < .1) p.list = Math.max(.05, Math.round(p.list * .9 * 10) / 10); return; }
     const surplus = i >= target - 1 || (p.age >= 31 && i >= 13) || (ps.length > target && i === ps.length - 1);
@@ -144,6 +147,7 @@ function tryBuy(W, t, listed, idx, up = false) {
     if (p.team >= 0 && isUser(W, W.teams[p.team])) continue;
     const o = ovr(p); if (o < need.min) continue;
     if (joinBlock(W, t, p) && !(t.pl.length >= SQUAD_MAX)) continue;
+    if (levelBlock(W, t, p)) continue;
     if (SPECIES[p.sp].leg && legCount(W, t) >= LEG_MAX) continue;
     const from = p.team >= 0 ? W.teams[p.team] : null;
     if (from && !canLose(W, from, p)) continue;

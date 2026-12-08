@@ -170,7 +170,8 @@ export function youthHome(W, sp) {
   const reg = homeOf(SPECIES[sp].reg);
   let ts = W.teams.filter(t => t.reg === reg && (!SPECIES[sp].leg || legCount(W, t) < LEG_MAX));
   if (!ts.length) ts = W.teams.filter(t => !SPECIES[sp].leg || legCount(W, t) < LEG_MAX);
-  return ts.length ? W.teams[wpick(ts.map(t => t.id), ts.map(t => t.fac.yo + 1))] : null;
+  // i vivai migliori e i club più prestigiosi attirano i talenti
+  return ts.length ? W.teams[wpick(ts.map(t => t.id), ts.map(t => (t.fac.yo + 1) ** 2 * (1 + t.rep / 40)))] : null;
 }
 // un Pokémon unico che si ritira torna, giovanissimo, nelle giovanili di un club
 export function rebornAsYouth(W, sp) {
@@ -356,6 +357,12 @@ export { TYPES };
 // e il nuovo club ne prende il posto, con una rosa giovane da ultima divisione
 export function weakestLast(W, reg) {
   return W.regions[reg].divs[DIVS - 1].map(id => W.teams[id]).sort((a, b) => teamOvr(W, a) - teamOvr(W, b))[0];
+}
+// un giocatore non scende troppo di livello: rifiuta un club la cui formazione vale molto meno di lui
+// (a fine carriera è più disponibile)
+export const levelGap = p => 12 + Math.max(0, p.age - 29) * 3;
+export function levelBlock(W, t, p) {
+  return ovr(p) - teamOvr(W, t) > levelGap(p) ? `${SPECIES[p.sp].n} punta a una squadra di livello più alto.` : null;
 }
 export function foundClub(W, o) {
   const t = weakestLast(W, o.reg), old = t.n;

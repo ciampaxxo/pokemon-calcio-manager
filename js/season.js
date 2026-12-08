@@ -1,8 +1,8 @@
 // Avanzamento della carriera: slot di gioco, effetti settimanali, finanze, dirigenza, mercato, fine stagione.
 import { REGIONS, homeOf, SPECIES, REGION_WEATHER, ATTR, ROLES } from './data.js';
-import { bestFormation, recount, legendaries, rebornAsYouth, isUnique, joinBlock, legCount, SQUAD_MAX, SQUAD_MIN, LEG_MAX, DIVS, DIV_NAME, available, slotsOf, autoPick, teamOvr, ovr, ovrAt, natRole, value, askWage, makeYouth, makePlayer, pickSpecies, newStats, trSum, personName, attrs } from './world.js';
+import { bestFormation, recount, legendaries, rebornAsYouth, isUnique, joinBlock, levelBlock, legCount, SQUAD_MAX, SQUAD_MIN, LEG_MAX, DIVS, DIV_NAME, available, slotsOf, autoPick, teamOvr, ovr, ovrAt, natRole, value, askWage, makeYouth, makePlayer, pickSpecies, newStats, trSum, personName, attrs } from './world.js';
 import { Match, shootout, pname } from './engine.js';
-import { buildCalendar, setupComps, computeQual, fixturesFor, record, needsShootout, afterSlot, setupTypeCup, team, leagueId, cupId, CL, EL, TC, COMP_NAME, sortTable, compWinner, compRunnerUp, windowOpen, slotLabel } from './comps.js';
+import { buildCalendar, setupComps, computeQual, fixturesFor, record, needsShootout, afterSlot, setupTypeCup, team, leagueId, cupId, CL, EL, TC, COMP_NAME, sortTable, compWinner, compRunnerUp, windowOpen, slotLabel, playoffId } from './comps.js';
 import { rnd, ri, pick, chance, clamp, shuffle, gauss } from './rng.js';
 import { aiMarket, returnLoans, setBudgets, logTx, aiTarget, SQUAD_START, wageBill, acceptLoan, incomeYear } from './market.js';
 import { FAC, facWeek, ticketMult, seats, injMult, recMult, trInjMult, labMult } from './facilities.js';
@@ -120,7 +120,7 @@ export function setObjective(W) {
   let o;
   if (t.fnd != null && t.div === DIVS - 1 && W.season < t.fnd + 3) o = W.season < t.fnd + 2 ? [7, `crescere: la promozione è attesa entro la stagione ${t.fnd + 2}`] : [2, 'ottenere la promozione, come promesso alla fondazione'];
   else if (t.div === 0) o = r <= 1 ? [1, 'vincere il campionato'] : r <= 3 ? [3, 'qualificarsi per la Lega dei Campioni'] : r <= 6 ? [7, 'chiudere in zona europea'] : [8, 'evitare la retrocessione'];
-  else o = r <= 2 ? [2, 'ottenere la promozione'] : r <= 5 ? [4, 'lottare per la promozione'] : r <= 7 ? [7, 'chiudere a metà classifica'] : t.div < DIVS - 1 ? [8, 'evitare la retrocessione'] : [9, 'non chiudere ultimi'];
+  else o = r <= 1 ? [1, 'vincere il campionato e salire'] : r <= 2 ? [2, 'arrivare almeno allo spareggio promozione'] : r <= 5 ? [4, 'lottare per la promozione'] : r <= 7 ? [7, 'chiudere a metà classifica'] : t.div < DIVS - 1 ? [8, 'evitare la retrocessione'] : [9, 'non chiudere ultimi'];
   W.user.obj = { pos: o[0], txt: o[1], rank: r };
 }
 function offerSponsors(W) {
@@ -188,7 +188,7 @@ export function fillSquad(W, t, min) {
   }
   while (t.pl.length < min && W.fa.length) {
     const need = ROLES.map(r => [r, t.pl.filter(id => natRole(W.players[id]) === r).length]).sort((a, b) => a[1] - b[1])[0][0];
-    const c = W.fa.map(id => W.players[id]).filter(p => p && !p.inj && !joinBlock(W, t, p) && natRole(p) === need && wageAsk(W, p, t) < Math.max(.2, t.bal * .02)).sort((a, b) => ovr(b) - ovr(a))[0]
+    const c = W.fa.map(id => W.players[id]).filter(p => p && !p.inj && !joinBlock(W, t, p) && !levelBlock(W, t, p) && natRole(p) === need && wageAsk(W, p, t) < Math.max(.2, t.bal * .02)).sort((a, b) => ovr(b) - ovr(a))[0]
       || W.fa.map(id => W.players[id]).filter(p => p && !p.inj && !joinBlock(W, t, p)).sort((a, b) => wageAsk(W, a, t) - wageAsk(W, b, t))[0];
     if (!c) break;
     moveTo(W, c, t, 0, wageAsk(W, c, t), 1); got.push(c);
@@ -286,6 +286,10 @@ function spend(t, k, v) { t.bal -= v; t.season.exp[k] = (t.season.exp[k] || 0) +
 function finishSlot(W, P, results) {
   const slot = P.slot;
   afterSlot(W, slot);
+  // spareggi: avviso all'utente
+  const uu = userTeam(W);
+  if (slot === 'L18' && uu) { const u = uu, po = W.comps[playoffId(u.reg)]; const tie = po && po.ko[0].ties.find(t => t.a === u.id || t.b === u.id);
+    if (tie) { const up = tie.b === u.id, opp = W.teams[up ? tie.a : tie.b]; msg(W, 'board', up ? 'Spareggio per restare in categoria' : 'Spareggio per la promozione', `Il campionato è finito: ${up ? 'il penultimo posto' : 'il secondo posto'} vale lo spareggio contro ${opp.n}, andata e ritorno (${up ? 'ritorno in casa nostra' : 'andata in casa nostra'}). ${up ? 'Chi vince resta in' : 'Chi vince sale in'} ${DIV_NAME[tie.d]}.`); } }
   const played = new Set(); for (const { f } of results) { played.add(f.h); played.add(f.a); }
   const u = userTeam(W);
   const nSlots = slotsInSeason();
@@ -523,10 +527,13 @@ export function wageAsk(W, p, buyer) {
   const cur = W.teams[p.team];
   let ask = askWage(p, buyer.rep);
   if (cur && cur.rep > buyer.rep) ask *= 1 + (cur.rep - buyer.rep) / 100;
+  // uno svincolato giovane sa di poter scegliere: senza costo del cartellino, chiede uno stipendio alto
+  if (!cur) ask *= faWageMult(p);
   return Math.round(ask * 100) / 100;
 }
+export const faWageMult = p => p.age <= 23 ? 1.9 : p.age <= 26 ? 1.6 : p.age <= 29 ? 1.3 : 1;
 export function evaluateContract(W, p, buyer, wage, years) {
-  const blk = joinBlock(W, buyer, p); if (blk) return { ok: false, why: blk };
+  const blk = joinBlock(W, buyer, p) || (p.team !== buyer.id ? levelBlock(W, buyer, p) : null); if (blk) return { ok: false, why: blk };
   const need = ovr(p) - 30;
   if (buyer.rep < need - 28) return { ok: false, why: `${pname(W, p.id)} non è interessato a giocare per ${buyer.n}.` };
   const ask = wageAsk(W, p, buyer);
@@ -570,8 +577,9 @@ function freeAgentMarket(W) {
   for (const t of W.teams) {
     if (t.mgr && t.mgr.user) continue;
     while (t.pl.length < SQUAD_START && W.fa.length) {
-      const c = W.fa.map(id => W.players[id]).filter(p => p && !p.inj && !joinBlock(W, t, p)).sort((a, b) => ovr(b) - ovr(a)).slice(0, 30);
-      if (!c.length) break;
+      // i migliori fra chi accetta il livello della squadra (i più forti aspettano un club all'altezza)
+      const c = W.fa.map(id => W.players[id]).filter(p => p && !p.inj && !joinBlock(W, t, p) && !levelBlock(W, t, p)).sort((a, b) => ovr(b) - ovr(a)).slice(0, 30);
+      if (!c.length) { const any = W.fa.map(id => W.players[id]).filter(p => p && !p.inj && !joinBlock(W, t, p)).sort((a, b) => ovr(a) - ovr(b))[0]; if (!any) break; c.push(any); }
       const p = pick(c);
       moveTo(W, p, t, 0, wageAsk(W, p, t), ri(1, 2));
     }
@@ -672,7 +680,11 @@ export function endSeason(W) {
     const divs = W.regions[reg].divs;
     const orders = divs.map((ids, d) => sortTable(W.comps[leagueId(reg, d)].tab, ids));
     for (let d = 0; d < DIVS - 1; d++) {
-      const down = orders[d].slice(-2), up = orders[d + 1].slice(0, 2);
+      // l'ultima retrocede e la prima della divisione sotto sale; la penultima e la seconda di sotto si giocano lo spareggio
+      const down = [orders[d].at(-1)], up = [orders[d + 1][0]];
+      const po = W.comps[playoffId(reg)], tie = po && po.ko[0].ties.find(t => t.d === d);
+      if (tie) { if (tie.w != null && tie.w === tie.a) { down.push(tie.b); up.push(tie.a); } }
+      else { down.push(orders[d].at(-2)); up.push(orders[d + 1][1]); } // carriere salvate a metà stagione con le regole vecchie
       divs[d] = divs[d].filter(id => !down.includes(id)).concat(up);
       divs[d + 1] = divs[d + 1].filter(id => !up.includes(id)).concat(down);
       for (const id of up) { earn(W.teams[id], 'Bonus promozione', PROMO_BONUS[d]); W.teams[id].div = d; W.teams[id].rep = clamp(W.teams[id].rep + 6, 5, 99); sum.promo.push(id); }
@@ -707,7 +719,10 @@ export function endSeason(W) {
       if (t.mgr && t.mgr.user) { news(W, 'transfer', `${SPECIES[p.sp].n} lascia ${t.n} a parametro zero.`, [p.id]); moveTo(W, p, null, 0, 0, 0); }
       else {
         const rank = t.pl.map(id => W.players[id]).sort((a, b) => ovr(b) - ovr(a)).indexOf(p);
-        if (p.age < 33 && rank < aiTarget(t) && rnd() < .8) p.con = { w: askWage(p, t.rep), y: ri(1, 4) };
+        // chi è molto più forte della sua squadra spesso non rinnova: cerca un club più ambizioso
+        const ambit = p.age < 31 && ovr(p) >= teamOvr(W, t) + 10 && rnd() < .5;
+        if (ambit) { news(W, 'transfer', `${SPECIES[p.sp].n} lascia ${t.n} a parametro zero: cerca una squadra più ambiziosa.`, [p.id]); moveTo(W, p, null, 0, 0, 0); }
+        else if (p.age < 33 && rank < aiTarget(t) && rnd() < .8) p.con = { w: askWage(p, t.rep), y: ri(1, 4) };
         else moveTo(W, p, null, 0, 0, 0);
       }
     }
@@ -745,6 +760,8 @@ export function endSeason(W) {
       if (wk.length) msg(W, 'youth', `Un possibile fenomeno: ${wk.map(p => pname(W, p.id)).join(', ')}`, `Il responsabile delle giovanili è entusiasta: ${wk.map(p => `${pname(W, p.id)} (${p.age} anni, potenziale ${p.pot >= 13 ? 'eccezionale' : 'altissimo'})`).join(', ')}. Fallo crescere con pazienza.`);
     }
   }
+  // svincolati: chi resta senza squadra dai 29 anni in su perde condizione e qualità, sempre di più con l'età
+  for (const id of W.fa) { const p = W.players[id]; if (!p || p.age < 29) continue; for (let k = 0; k < 2 + (p.age - 29); k++) p.tr[ri(0, ATTR.length - 1)]--; }
   // svincolati: tolti i più vecchi, aggiunti nuovi
   const FA_MIN = W.teams.length * 2, FA_MAX = W.teams.length * 3.5;
   W.fa = W.fa.filter(id => { const p = W.players[id]; if (!p || p.age > 35) { if (p) retirePlayer(W, p); return false; } return true; });
@@ -752,7 +769,9 @@ export function endSeason(W) {
   while (W.fa.length < FA_MIN) { const role = pick(ROLES), age = ri(18, 33); const p = makePlayer(W, pickSpecies(role, 38 + rnd() * 22, age, pick(REGIONS), C), age, { rep: 20 }); W.fa.push(p.id); }
   // a chi resta con la rosa corta
   for (const t of W.teams) if (!(t.mgr && t.mgr.user)) while (t.pl.length < SQUAD_START && W.fa.length) {
-    const c = W.fa.map(id => W.players[id]).filter(p => p && !joinBlock(W, t, p)).sort((a, b) => ovr(b) - ovr(a)).slice(0, 20);
+    const ok = W.fa.map(id => W.players[id]).filter(p => p && !joinBlock(W, t, p));
+    const fit = ok.filter(p => !levelBlock(W, t, p));
+    const c = (fit.length ? fit : ok).sort((a, b) => fit.length ? ovr(b) - ovr(a) : ovr(a) - ovr(b)).slice(0, 20);
     if (!c.length) break;
     const p = pick(c); moveTo(W, p, t, 0, wageAsk(W, p, t), ri(1, 3));
   }

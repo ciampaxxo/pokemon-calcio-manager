@@ -200,3 +200,4 @@ th[data-sort]{cursor:pointer}th[data-sort]:hover{color:var(--ink)}
 @media(max-width:800px){.founder{grid-template-columns:1fr}.founder .prev{position:static;order:-1}}
 /* le tabelle lunghe scorrono dentro la scheda invece di allargare la pagina */
 .card{min-width:0;overflow-x:auto}.grid>*{min-width:0}
+tr.z4 td:first-child{box-shadow:inset 3px 0 var(--acc)}

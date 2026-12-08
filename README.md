@@ -11,7 +11,7 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
   Le forme più deboli (BST sotto 400) hanno più copie e popolano soprattutto le divisioni inferiori.
 - Anche i leggendari sono unici, e ogni club ne può avere al massimo 2. All'inizio ce n'è circa uno ogni quattro club; gli altri possono comparire negli anni nelle giovanili.
 - Ogni stagione si giocano:
-  - 18 giornate di campionato, con 2 promozioni e 2 retrocessioni fra una divisione e l'altra;
+  - 18 giornate di campionato: l'ultima retrocede e la prima della divisione sotto sale; la penultima e la seconda della divisione sotto si giocano uno spareggio di andata e ritorno;
   - le coppe nazionali alla Copa del Rey: tutti i 40 club della regione, gare secche, sorteggio libero fra le divisioni, in casa la squadra di divisione più bassa (turno preliminare fra le 16 più deboli, poi sedicesimi);
   - la Lega dei Campioni e la Coppa delle Regioni: 16 squadre ciascuna, 4 gironi, poi quarti e semifinali andata e ritorno e finale secca;
   - la Coppa dei Tipi: 18 nazionali, una per ogni tipo principale.
@@ -30,6 +30,8 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
   - il Centro trasferimenti raccoglie movimenti ufficiali, voci, prestiti e record.
 - **Budget della dirigenza**: a inizio stagione la dirigenza fissa un budget per il mercato e uno per gli stipendi; il 75% delle cessioni torna sul mercato e i fondi si possono spostare fra i due (1 M di mercato vale 300 mila ₽ l'anno di stipendi).
 - **Staff**: oltre ad assumere, si possono mandare i collaboratori a un corso di aggiornamento che li porta a una stella in più (con lo stipendio che sale).
+- **Livelli fra le divisioni**: un giocatore non accetta un club molto più debole di lui (a fine carriera è più disponibile); chi è troppo forte per la sua squadra chiede la cessione o non rinnova; i talenti rinascono più spesso nei vivai dei club grandi.
+- **Svincolati**: senza cartellino da pagare, i giovani chiedono stipendi alti; dai 29 anni chi resta senza squadra perde qualità ogni estate.
 - **Premi e contributi**: a inizio stagione la società versa un contributo che cresce con la divisione e con il piazzamento dell'anno prima; a fine campionato si incassano i premi per la posizione, un bonus per la promozione o un paracadute per la retrocessione; le coppe pagano ogni turno superato, l'accesso e le vittorie nei gironi europei e anche il finalista sconfitto. Tutte le cifre sono nella pagina Finanze.
 - **Conti in rosso**: un saldo negativo costa interessi ogni settimana e fa perdere fiducia alla dirigenza; un buco più grande di un anno di entrate costa la panchina.
 - **Prestito bancario**: per uscire dal rosso o finanziare i lavori, da restituire in una stagione con l'8% di interessi.
