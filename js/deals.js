@@ -22,7 +22,8 @@ export const SELL_ON = [0, 10, 15, 20, 25, 30];
 // cifre arrotondate a 10 mila ₽ (trasferimenti) e a mille ₽ (stipendi)
 const r1 = v => Math.round(v * 100) / 100, r2 = v => Math.round(v * 1000) / 1000;
 const pn = (W, id) => pname(W, id);
-const lastWeekOfWindow = W => { W.week++; const o = windowOpen(W); W.week--; return !o; };
+// la settimana dopo il mercato è chiuso? (il precampionato finisce con la quarta settimana, come in runSlot)
+const lastWeekOfWindow = W => { const ph = W.phase; W.week++; if (W.week === 4 && ph === 'pre') W.phase = 'season'; const o = windowOpen(W); W.week--; W.phase = ph; return !o; };
 
 export const active = W => (W.deals ||= []).filter(d => !d.end);
 export const dealOf = (W, pid) => active(W).find(d => d.p === pid);
@@ -253,11 +254,17 @@ export function meetAll(W, d) {
   o.w = evalTerms(W, p, u, o, dem, renew).wage;
   return proposeTerms(W, d, o);
 }
+// la promessa vale per le partite che restano da qui a fine stagione: si segna quante ne ha già giocate la squadra
+// (a stagione finita vale per la prossima)
+function promise(W, p, r) {
+  if (W.phase === 'end') return { r, s: W.season + 1, n0: 0, ap0: 0 };
+  return { r, s: W.season, n0: (W.user.res || []).filter(x => x.s === W.season).length, ap0: p.st.ap };
+}
 function doRenew(W, d) {
   const p = W.players[d.p], o = d.terms;
   if (o.b) { spend(userTeam(W), 'Premi alla firma', o.b); if (W.user.tb != null) W.user.tb = Math.max(0, r1(W.user.tb - o.b)); }
   p.con = { w: o.w, y: o.y }; p.rc = o.rc || null; p.mor = clamp(p.mor + 8, 10, 100);
-  if (o.role !== 'ris') p.prom = { r: o.role, s: W.season };
+  if (o.role !== 'ris') p.prom = promise(W, p, o.role);
   close(W, d, 'done', `Rinnovo firmato: ${o.y} ${o.y === 1 ? 'stagione' : 'stagioni'} a ${money(o.w)} l'anno.`);
 }
 // rinnovo: si tratta in qualsiasi momento, anche a mercato chiuso
@@ -291,7 +298,7 @@ function complete(W, d) {
   for (let i = 1; i < o.inst; i++) (W.dues ||= []).push({ f: u.id, t: from.id, a: up, s: W.season + i, p: p.id });
   if (o.sell && from) p.so = { t: from.id, pct: o.sell };
   p.rc = c.rc || null;
-  if (c.role !== 'ris') p.prom = { r: c.role, s: W.season };
+  if (c.role !== 'ris') p.prom = promise(W, p, c.role);
   logTx(W, { p: p.id, sp: p.sp, from: from ? from.id : -1, to: u.id, fee: o.fee, k: from ? 't' : 'f', o: ovr(p) });
   if (W.user.tb != null) W.user.tb = Math.max(0, r1(W.user.tb - up - c.b));
   if (swap && swap.team === u.id && from) {
@@ -444,8 +451,22 @@ export function dayTick(W) {
       note(W, d, `Trattativa scaduta: ${pn(W, d.p)}`);
     }
   }
-  if (windowOpen(W)) { n += aiInterest(W); n += clauses(W); }
+  if (windowOpen(W)) { n += aiInterest(W); n += clauses(W); n += deadline(W); }
   return n;
+}
+// avvisi di chiusura del mercato: all'inizio dell'ultima settimana e il giorno prima della chiusura
+function deadline(W) {
+  if (!lastWeekOfWindow(W)) return 0;
+  const day = W.day || 0, key = `${W.season}:${W.week}:${day}`;
+  if ((day !== 1 && day !== MATCH_DAY - 1) || W.mkWarn === key) return 0;
+  W.mkWarn = key;
+  const open = active(W).filter(d => d.side !== 'renew'), mine = open.filter(d => d.wait === 'you').length;
+  const last = day === MATCH_DAY - 1;
+  const t = last ? 'Ultimo giorno di mercato' : 'Ultima settimana di mercato';
+  const txt = (last ? `Oggi è l'ultimo giorno utile: il mercato chiude con la partita di ${DAYS[MATCH_DAY].toLowerCase()}. Le trattative non concluse entro la chiusura saltano; chi ha già superato le visite mediche firma comunque.` : `Il mercato chiude ${DAYS[MATCH_DAY].toLowerCase()}, dopo la partita. I club rispondono in uno o due giorni: le offerte vanno fatte adesso.`)
+    + (open.length ? ` Hai ${open.length} ${open.length === 1 ? 'trattativa aperta' : 'trattative aperte'}${mine ? `, ${mine} in attesa di una tua risposta` : ''}.` : ' Non hai trattative aperte.');
+  msg(W, 'board', t, txt, [{ l: 'Vai alle trattative', a: 'goto', d: { v: 'trattative' } }, { l: 'Vai al mercato', a: 'goto', d: { v: 'mercato' } }]);
+  return 1;
 }
 // Continua: si avanza di giorno in giorno fino a una novità o al giorno della partita
 export function advance(W, one = false) {

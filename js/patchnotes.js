@@ -2,6 +2,12 @@
 import { esc, modal } from './ui.js';
 
 export const PATCH_NOTES = [
+  { v: '1.3', d: '11 dicembre 2026', t: 'Aspettative giuste e avvisi di mercato', l: [
+    'Sul telefono la Posta non compare più fra le schede in alto: c\'è già nella barra in basso.',
+    'Promesse ai giocatori: per chi arriva a stagione in corso contano solo le partite giocate dalla squadra dopo la firma, non quelle di tutta la stagione. Con meno di 6 partite a disposizione la promessa non si giudica.',
+    'Dirigenza: i punti attesi in ogni partita e l\'obiettivo di inizio stagione vengono dai risultati (media punti della stagione e prestigio costruito negli anni), non più dalla forza della rosa. Il prestigio di ogni club sale o scende con il piazzamento in campionato.',
+    'Avvisi di chiusura del mercato, in estate e in inverno: all\'inizio dell\'ultima settimana e nell\'ultimo giorno utile, con il numero di trattative aperte e i pulsanti per andare alle trattative o al mercato.'
+  ] },
   { v: '1.2', d: '11 dicembre 2026', t: 'Nuova grafica, trascinamento e trattative più vere', l: [
     'Nuova home: la prossima partita in evidenza con i due stemmi, riquadri rapidi (classifica, fiducia, condizione, saldo, posta) e l\'ultima partita con la sua analisi sempre consultabile.',
     'Menu diviso in gruppi con icone (Ufficio, Squadra, Stagione, Mercato, Società, Gioco). Sul telefono, in alto, le schede del gruppo per passare da una sezione all\'altra; il menu «Altro» è diviso per gruppi.',

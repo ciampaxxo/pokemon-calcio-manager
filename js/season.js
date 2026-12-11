@@ -1,6 +1,6 @@
 // Avanzamento della carriera: slot di gioco, effetti settimanali, finanze, dirigenza, mercato, fine stagione.
 import { REGIONS, homeOf, SPECIES, REGION_WEATHER, ATTR, ROLES } from './data.js';
-import { bestFormation, recount, legendaries, rebornAsYouth, isUnique, isLimited, capOf, joinBlock, levelPremium, AI_PREMIUM_MAX, legCount, SQUAD_MAX, SQUAD_MIN, LEG_MAX, DIVS, DIV_NAME, available, slotsOf, autoPick, teamOvr, ovr, ovrAt, natRole, value, askWage, makeYouth, makePlayer, pickSpecies, newStats, trSum, personName, attrs } from './world.js';
+import { bestFormation, recount, legendaries, rebornAsYouth, isUnique, isLimited, capOf, joinBlock, levelPremium, AI_PREMIUM_MAX, legCount, SQUAD_MAX, SQUAD_MIN, LEG_MAX, DIVS, DIV_NAME, available, slotsOf, autoPick, teamOvr, ovr, ovrAt, natRole, value, askWage, makeYouth, makePlayer, pickSpecies, newStats, trSum, personName, attrs, DIV_REP } from './world.js';
 import { Match, shootout, pname, analysis } from './engine.js';
 import { buildCalendar, setupComps, computeQual, fixturesFor, record, needsShootout, afterSlot, setupTypeCup, team, leagueId, cupId, CL, EL, TC, COMP_NAME, sortTable, compWinner, compRunnerUp, windowOpen, slotLabel, playoffId } from './comps.js';
 import { rnd, ri, pick, chance, clamp, shuffle, gauss } from './rng.js';
@@ -117,9 +117,10 @@ export function assignNumbers(W, t) {
     used.add(p.sh);
   }
 }
+// la posizione attesa in campionato: dal prestigio, che sale e scende con i risultati delle stagioni (non dalla forza della rosa)
 function divRank(W, t) {
   const ids = W.regions[t.reg].divs[t.div];
-  return ids.slice().sort((a, b) => teamOvr(W, W.teams[b]) - teamOvr(W, W.teams[a])).indexOf(t.id) + 1;
+  return ids.slice().sort((a, b) => W.teams[b].rep - W.teams[a].rep || a - b).indexOf(t.id) + 1;
 }
 export function setObjective(W) {
   const t = userTeam(W), r = divRank(W, t);
@@ -281,7 +282,10 @@ function settle(W, f, r) {
   if (u != null && (f.h === u || f.a === u) && league) {
     const me = W.teams[u], op = f.h === u ? A : H, my = f.h === u ? r.hg : r.ag, ot = f.h === u ? r.ag : r.hg;
     const pts = my > ot ? 3 : my === ot ? 1 : 0;
-    const exp = clamp(1.35 + (teamOvr(W, me) - teamOvr(W, op)) * .07 + (f.h === u ? .2 : -.2), .3, 2.6);
+    // i punti attesi vengono dai risultati: la media punti in campionato di questa stagione
+    // (prima della partita), e all'inizio il prestigio guadagnato nelle stagioni precedenti
+    const tab = comp.tab, ppg = (t, got) => { const row = tab[t.id] || { p: 0, pts: 0 }, n = Math.max(0, row.p - 1), prior = 1.35 + (t.rep - DIV_REP[t.div]) / 25, w = n / (n + 5); return n ? prior * (1 - w) + ((row.pts - got) / n) * w : prior; };
+    const exp = clamp(1.35 + (ppg(me, pts) - ppg(op, my < ot ? 3 : my === ot ? 1 : 0)) * .55 + (f.h === u ? .2 : -.2), .3, 2.6);
     W.user.conf = clamp(W.user.conf + (pts - exp) * (W.season === (W.user.since ?? 1) ? 2.2 : 3.2), 0, 100);
   }
   if (u != null && (f.h === u || f.a === u)) {
@@ -529,13 +533,17 @@ function weeklyMessages(W, slot) {
 function checkPromises(W) {
   const u = userTeam(W); if (!u) return;
   const ps = u.pl.map(id => W.players[id]).filter(Boolean);
-  const top = Math.max(1, ...ps.map(p => p.st.ap));
+  const S = W.season - 1, all = (W.user.res || []).filter(x => x.s === S).length;
   for (const p of ps) {
     if (!p.prom) continue;
-    const r = p.prom.r, sh = p.st.ap / top, broken = r === 'tit' ? sh < .5 : r === 'rot' ? sh < .25 : false;
+    // promessa fatta per la stagione che inizia ora: si giudicherà alla fine di questa
+    if (p.prom.s > S) continue;
+    // contano solo le partite giocate dalla squadra dopo la firma (vecchie promesse senza dati: tutta la stagione)
+    const avail = all - (p.prom.n0 || 0), ap = p.st.ap - (p.prom.ap0 || 0);
+    const r = p.prom.r, sh = ap / Math.max(1, avail), broken = avail >= 6 && (r === 'tit' ? sh < .5 : r === 'rot' ? sh < .25 : false);
     if (broken && !p.inj) {
       p.mor = clamp(p.mor - 30, 10, 100);
-      msg(W, 'squad', `${pname(W, p.id)} è deluso`, `Alla firma ti eri impegnato a dargli un ruolo da ${ROLE_PROM[r].n.toLowerCase()}, ma ha giocato ${p.st.ap} partite su ${top}. Il morale è crollato.`);
+      msg(W, 'squad', `${pname(W, p.id)} è deluso`, `Alla firma ti eri impegnato a dargli un ruolo da ${ROLE_PROM[r].n.toLowerCase()}, ma dal suo arrivo ha giocato ${ap} partite su ${avail}. Il morale è crollato.`);
     }
     delete p.prom;
   }
@@ -695,7 +703,11 @@ export function endSeason(W) {
   // esoneri del computer
   for (const reg of REGIONS) for (let d = 0; d < DIVS; d++) {
     const c = W.comps[leagueId(reg, d)];
-    sortTable(c.tab, c.teams).forEach((id, i) => { const t = W.teams[id]; if (!t.mgr.user && i + 1 - divRank(W, t) >= 4 && rnd() < .5) fire(W, t); });
+    const ord = sortTable(c.tab, c.teams);
+    ord.forEach((id, i) => { const t = W.teams[id]; if (!t.mgr.user && i + 1 - divRank(W, t) >= 4 && rnd() < .5) fire(W, t); });
+    // il prestigio segue il piazzamento, con un lento ritorno al livello della divisione
+    const mid = (ord.length + 1) / 2;
+    ord.forEach((id, i) => { const t = W.teams[id]; t.rep = clamp(Math.round(t.rep + (mid - (i + 1)) * .9 + (DIV_REP[d] - t.rep) * .08), 5, 99); });
   }
   W.qual = computeQual(W);
   // promozioni e retrocessioni

@@ -241,8 +241,9 @@ function shellView() {
   const groups = navGroups(!!u);
   const nav = groups.map(g => `<div class="grp">${g.l}</div>` + g.items.map(n => `<a href="#${n.v}" data-act="nav" data-v="${n.v}" class="${G.view === n.v ? 'on' : ''}">${icon(n.v)}<span>${n.l}</span>${badge(n.v)}</a>`).join('')).join('');
   // sul telefono: le schede del gruppo della sezione aperta, per spostarsi fra sezioni vicine
-  const grp = groups.find(g => g.items.some(n => n.v === G.view));
-  const sub = grp && grp.items.length > 1 ? `<nav class="subnav" aria-label="${grp.l}">${grp.items.map(n => `<a href="#${n.v}" data-act="nav" data-v="${n.v}" class="${G.view === n.v ? 'on' : ''}">${n.l}${badge(n.v)}</a>`).join('')}</nav>` : '';
+  // (la Posta ha già il suo pulsante nella barra in basso: in alto non serve)
+  const grp = groups.find(g => g.items.some(n => n.v === G.view)), subItems = grp ? grp.items.filter(n => n.v !== 'inbox') : [];
+  const sub = subItems.length > 1 && G.view !== 'inbox' ? `<nav class="subnav" aria-label="${grp.l}">${subItems.map(n => `<a href="#${n.v}" data-act="nav" data-v="${n.v}" class="${G.view === n.v ? 'on' : ''}">${n.l}${badge(n.v)}</a>`).join('')}</nav>` : '';
   // senza squadra (esonero, dimissioni) le schermate del club non hanno senso: si va alla carriera
   // (la scheda Club resta visibile se ne indica uno preciso)
   if (!u && NAV.some(n => n.v === G.view && n.need) && !(G.view === 'club' && G.arg != null)) G.view = 'lavoro';

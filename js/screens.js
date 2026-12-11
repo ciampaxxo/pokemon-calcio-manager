@@ -111,6 +111,7 @@ A.mail = el => {
   if (a.a === 'acceptBid') out = acceptBid(Wd, a.d);
   if (a.a === 'counterBid') out = counterBid(Wd, a.d);
   if (a.a === 'openDeal') { m.read = true; return A.openDeal({ dataset: { id: a.d.id } }); }
+  if (a.a === 'goto') { m.read = true; m.done = true; return A.nav({ dataset: { v: a.d.v } }); }
   if (a.a === 'acceptLoan') out = acceptLoan(Wd, a.d);
   if (a.a === 'dismiss') out = 'Fatto.';
   m.done = true;

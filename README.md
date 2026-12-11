@@ -71,6 +71,7 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
 - Il menu è diviso in gruppi con icone; la home mette in evidenza la prossima partita, i numeri principali e l'analisi dell'ultima partita.
 - Nelle tattiche si trascinano i giocatori per scambiarli (anche con il dito); la formazione resta la stessa da una stagione all'altra.
 - Nelle trattative club e giocatori si avvicinano alla tua offerta a ogni giro, fino a un margine nascosto.
+- La dirigenza giudica dai risultati: punti attesi dalla media punti della stagione e obiettivo dal prestigio, che segue i piazzamenti. Le promesse di minutaggio valgono dalle partite dopo la firma. La posta avvisa dell'ultima settimana e dell'ultimo giorno di mercato.
 - Per installarla serve un indirizzo HTTPS (per esempio GitHub Pages). Dopo ogni modifica ai file del gioco va rigenerato il service worker, così i telefoni scaricano la versione nuova: `python3 tools/make-sw.py`.
 
 **Draft (secondaria)**
