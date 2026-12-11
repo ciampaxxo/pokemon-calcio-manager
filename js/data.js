@@ -2,9 +2,10 @@
 // Le statistiche di ogni specie sono [Forza, Destrezza, Vitalità, Speciale, Intuito] + PS.
 
 // le regioni con un campionato; le specie delle altre regioni giocano nel campionato "di casa" più vicino
-export const REGIONS = ['Kanto', 'Hoenn', 'Sinnoh', 'Galar'];
+// nove campionati regionali: ogni specie gioca soprattutto nella sua regione
 export const ALL_REGIONS = ['Kanto', 'Johto', 'Hoenn', 'Sinnoh', 'Unima', 'Kalos', 'Alola', 'Galar', 'Paldea'];
-export const HOME = { Kanto: 'Kanto', Johto: 'Kanto', Hoenn: 'Hoenn', Alola: 'Hoenn', Sinnoh: 'Sinnoh', Unima: 'Sinnoh', Galar: 'Galar', Kalos: 'Galar', Paldea: 'Galar' };
+export const REGIONS = ALL_REGIONS;
+export const HOME = Object.fromEntries(ALL_REGIONS.map(r => [r, r]));
 export const homeOf = reg => HOME[reg] || reg;
 
 export const TYPES = ['Normale', 'Fuoco', 'Acqua', 'Erba', 'Elettro', 'Ghiaccio', 'Lotta', 'Veleno', 'Terra',

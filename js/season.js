@@ -554,12 +554,12 @@ export function evaluateBid(W, buyer, p, fee) {
   if (fee >= min * .75) return { res: 'counter', ask, why: `${t.n} chiede ${money(ask)}.` };
   return { res: 'no', ask, low: fee < min * .4, why: `${t.n} considera l'offerta troppo bassa${star ? ': è uno dei suoi migliori' : ''}. Per trattare chiede ${money(ask)}.` };
 }
-export function wageAsk(W, p, buyer) {
+export function wageAsk(W, p, buyer, lvl) {
   const cur = W.teams[p.team];
   let ask = askWage(p, buyer.rep);
   if (cur && cur.rep > buyer.rep) ask *= 1 + (cur.rep - buyer.rep) / 100;
   // scendere di livello si paga
-  ask *= levelPremium(W, buyer, p);
+  ask *= levelPremium(W, buyer, p, lvl);
   return Math.round(ask * 100) / 100;
 }
 // ruolo promesso alla firma (le richieste dei giocatori sono in deals.js)

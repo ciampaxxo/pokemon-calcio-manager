@@ -1,6 +1,6 @@
 // Generato da tools/make-sw.py: non modificarlo a mano.
 // Prima la rete per la pagina (così gli aggiornamenti arrivano), la cache per tutto il resto; offline tutto dalla cache.
-const CACHE = 'pcm-678bb3b26f4c';
+const CACHE = 'pcm-34d380e79639';
 const FILES = [
 "./",
 "index.html",

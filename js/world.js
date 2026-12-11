@@ -116,7 +116,20 @@ function index() {
 export const UNIQUE_BST = 400;
 export const COPY_CAP = 14;
 export const isUnique = sp => !!SPECIES[sp].leg || (SPECIES[sp].bst || 0) >= UNIQUE_BST;
-export const capOf = sp => isUnique(sp) ? 1 : COPY_CAP;
+// con più club servono più giocatori: il tetto di copie delle forme deboli cresce con i posti da riempire
+// (rose, giovanili, svincolati), ruolo per ruolo; le forme uniche restano in un solo esemplare
+let CAPS = null;
+function copyCaps() {
+  if (CAPS) return CAPS;
+  const I = index(), teams = REGIONS.length * DIVS * TEAMS_PER_DIV;
+  CAPS = {};
+  for (const r of ROLES) {
+    const u = I.role[r].filter(isUnique).length, c = (I.copies[r] || []).length || 1;
+    CAPS[r] = Math.max(COPY_CAP, Math.ceil((teams * SQUAD[r] * 2.2 - u) / c));
+  }
+  return CAPS;
+}
+export const capOf = sp => isUnique(sp) ? 1 : copyCaps()[SPECIES[sp].role];
 // rosa: al massimo 15 giocatori, al massimo 2 leggendari per club
 export const SQUAD_MAX = 24, SQUAD_MIN = 13, LEG_MAX = 2;
 export const legCount = (W, t) => t.pl.concat(t.yth || []).filter(id => W.players[id] && SPECIES[W.players[id].sp].leg).length;
@@ -255,7 +268,7 @@ function fillSquads(W) {
 function teamColors() { const c = shuffle(COLORS.slice()); return [c[0], c[1] === c[0] ? c[2] : c[1]]; }
 
 export function makeWorld(seedVal) {
-  const W = { v: 4, spc: {}, seed: seedVal, nextId: 1, season: 1, week: 0, phase: 'pre', players: {}, teams: [], regions: {}, comps: {}, news: [], hist: { champions: [], cups: [], euro: [], types: [], awards: [] }, fa: [], user: null, nat: {}, calendar: [] };
+  const W = { v: 5, spc: {}, seed: seedVal, nextId: 1, season: 1, week: 0, phase: 'pre', players: {}, teams: [], regions: {}, comps: {}, news: [], hist: { champions: [], cups: [], euro: [], types: [], awards: [] }, fa: [], user: null, nat: {}, calendar: [] };
   let tid = 0;
   for (const reg of REGIONS) {
     const cities = Object.keys(HOME).filter(r => HOME[r] === reg).flatMap(r => CITIES[r]);
@@ -362,8 +375,8 @@ export function weakestLast(W, reg) {
 // più alto, tanto più alto quanto più è ampio il divario (a fine carriera è più disponibile).
 // Con l'ingaggio giusto accetta anche una squadra più scarsa.
 export const levelGap = p => 6 + Math.max(0, p.age - 29) * 3;
-export function levelPremium(W, t, p) {
-  const gap = ovr(p) - teamOvr(W, t) - levelGap(p);
+export function levelPremium(W, t, p, lvl = teamOvr(W, t)) {
+  const gap = ovr(p) - lvl - levelGap(p);
   return gap > 0 ? Math.round((1 + gap * .08) * 100) / 100 : 1;
 }
 // i club del computer non pagano sovrapprezzi alti: oltre questo limite il giocatore resta fuori portata

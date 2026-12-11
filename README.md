@@ -5,10 +5,10 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
 ## Modalità
 
 **Carriera (principale)**
-- 4 campionati regionali (Kanto, Hoenn, Sinnoh, Galar), ognuno con 4 divisioni da 10 squadre: 160 club. Le rose partono da 15 giocatori e possono arrivare a 24 (minimo 13, con almeno 2 portieri, 4 difensori, 4 centrocampisti e 2 attaccanti).
-  I Pokémon delle altre regioni giocano nel campionato più vicino: Johto con Kanto, Alola con Hoenn, Unima con Sinnoh, Kalos e Paldea con Galar.
+- 9 campionati regionali (Kanto, Johto, Hoenn, Sinnoh, Unima, Kalos, Alola, Galar, Paldea), ognuno con 4 divisioni da 10 squadre: 360 club. Le rose partono da 15 giocatori e possono arrivare a 24 (minimo 13, con almeno 2 portieri, 4 difensori, 4 centrocampisti e 2 attaccanti).
+  Ogni Pokémon nasce e gioca soprattutto nel campionato della sua regione.
 - Ogni forma è un Pokémon a sé e non ci sono evoluzioni. Le forme con BST di almeno 400 (statistiche di Pokémon Essentials) sono uniche: un solo esemplare al mondo. Quando uno di loro si ritira, la stessa specie torna da giovanissima nelle giovanili di un club.
-  Le forme più deboli (BST sotto 400) hanno più copie e popolano soprattutto le divisioni inferiori.
+  Le forme più deboli (BST sotto 400) hanno più copie e popolano soprattutto le divisioni inferiori. Il numero massimo di copie cresce con il numero di club, così tutte le rose si riempiono anche con 9 campionati.
 - Anche i leggendari sono unici, e ogni club ne può avere al massimo 2. All'inizio ce n'è circa uno ogni quattro club; gli altri possono comparire negli anni nelle giovanili.
 - Ogni stagione si giocano:
   - 18 giornate di campionato: l'ultima retrocede e la prima della divisione sotto sale; la penultima e la seconda della divisione sotto si giocano uno spareggio di andata e ritorno;

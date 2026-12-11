@@ -35,7 +35,7 @@ export function incomeYear(W, t) {
 // ---------- registro, voci e notizie ----------
 export function logTx(W, e) {
   (W.tx ||= []).unshift({ s: W.season, w: W.week, ...e });
-  if (W.tx.length > 2500) W.tx = W.tx.filter(e => e.s >= W.season - 1 || e.k === 't' && e.fee >= 20).slice(0, 2500);
+  if (W.tx.length > 6000) W.tx = W.tx.filter(e => e.s >= W.season - 1 || e.k === 't' && e.fee >= 20).slice(0, 6000);
 }
 function rumour(W, p, to, fee, st) {
   (W.rum ||= []).unshift({ s: W.season, w: W.week, p: p.id, from: p.team, to: to.id, fee, st });
@@ -135,28 +135,31 @@ function tryBuy(W, t, listed, idx, up = false) {
   for (const p of listed) if (natRole(p) === need.role) pool.add(p);
   // dall'archivio: chi è sopra la soglia, fino a 15 punti oltre (i più forti costano troppo per i più)
   const reach = need.upgrade ? 15 + Math.max(0, 2 - t.div) * 5 : 15;
-  const band = (idx?.[need.role] || []).filter(([o]) => o >= need.min && o <= need.min + reach);
+  // l'archivio è ordinato dal più forte: la fascia si trova con due ricerche binarie
+  const arr = idx?.[need.role] || [], lo = firstBelow(arr, need.min + reach + 1), hi = firstBelow(arr, need.min);
+  const band = arr.slice(lo, hi);
   for (const [, p] of band.length > 60 ? shuffle(band.slice()).slice(0, 60) : band) pool.add(p);
   for (let k = 0; k < 20; k++) { const o = pick(W.teams); if (o !== t && !isUser(W, o) && o.rep <= t.rep + 8) { const p = W.players[pick(o.pl)]; if (p) pool.add(p); } }
   for (let k = 0; k < 25 && W.fa.length; k++) { const p = W.players[pick(W.fa)]; if (p) pool.add(p); }
   let best = null, bs = -1e9;
+  const lvl = teamOvr(W, t), pend = new Set((W.pend || []).map(d => d.p)), legFull = legCount(W, t) >= LEG_MAX;
   for (const p of pool) {
     if (!p || p.inj || p.loan || p.yt || natRole(p) !== need.role || p.team === t.id) continue;
-    if ((W.pend || []).some(d => d.p === p.id)) continue;
-    if (p.team >= 0 && isUser(W, W.teams[p.team])) continue;
-    const o = ovr(p); if (o < need.min) continue;
-    if (joinBlock(W, t, p) && !(t.pl.length >= SQUAD_MAX)) continue;
-    if (levelPremium(W, t, p) > AI_PREMIUM_MAX) continue;
-    if (SPECIES[p.sp].leg && legCount(W, t) >= LEG_MAX) continue;
+    if (pend.has(p.id)) continue;
     const from = p.team >= 0 ? W.teams[p.team] : null;
-    if (from && !canLose(W, from, p)) continue;
+    if (from && isUser(W, from)) continue;
+    const o = ovr(p); if (o < need.min) continue;
+    if (SPECIES[p.sp].leg && legFull) continue;
+    if (from && from.rep > t.rep + 15 && !p.list) continue;
     // per allungare la rosa non si svuota quella di un altro: si pesca fra gli svincolati o fra chi è in lista
     if (from && !need.upgrade && !p.list && from.pl.length <= aiTarget(from) - 2) continue;
+    if (from && !canLose(W, from, p)) continue;
+    if (joinBlock(W, t, p) && !(t.pl.length >= SQUAD_MAX)) continue;
     const fee = from ? (p.list || sellerMin(W, p, t)) : 0;
     if (fee > budget) continue;
-    const w = wageAsk(W, p, t);
+    if (levelPremium(W, t, p, lvl) > AI_PREMIUM_MAX) continue;
+    const w = wageAsk(W, p, t, lvl);
     if (t.pl.length >= SQUAD_MIN && wages + w > cap) continue;
-    if (from && from.rep > t.rep + 15 && !p.list) continue;
     const s = o * 2 - fee * feeW - w * 4 * feeW / 1.5 - Math.max(0, p.age - 29) * 2 + (p.list ? 2 : 0) + (!from && !need.upgrade ? 6 : 0) + rnd() * 4;
     if (s > bs) { bs = s; best = { p, fee, w }; }
   }
@@ -176,6 +179,8 @@ function tryBuy(W, t, listed, idx, up = false) {
   }
   makeRoom(W, t); transfer(W, p, t, fee, best.w, ri(2, 4));
 }
+// primo indice con valore sotto la soglia, in un archivio ordinato dal più forte
+function firstBelow(arr, v) { let a = 0, b = arr.length; while (a < b) { const m = (a + b) >> 1; if (arr[m][0] >= v) a = m + 1; else b = m; } return a; }
 function nextWeekOpen(W) { W.week++; const o = windowOpen(W); W.week--; return o; }
 function settlePending(W) {
   for (const d of (W.pend || []).splice(0)) {
