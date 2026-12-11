@@ -241,9 +241,8 @@ function shellView() {
   const groups = navGroups(!!u);
   const nav = groups.map(g => `<div class="grp">${g.l}</div>` + g.items.map(n => `<a href="#${n.v}" data-act="nav" data-v="${n.v}" class="${G.view === n.v ? 'on' : ''}">${icon(n.v)}<span>${n.l}</span>${badge(n.v)}</a>`).join('')).join('');
   // sul telefono: le schede del gruppo della sezione aperta, per spostarsi fra sezioni vicine
-  // (la Posta ha già il suo pulsante nella barra in basso: in alto non serve)
-  const grp = groups.find(g => g.items.some(n => n.v === G.view)), subItems = grp ? grp.items.filter(n => n.v !== 'inbox') : [];
-  const sub = subItems.length > 1 && G.view !== 'inbox' ? `<nav class="subnav" aria-label="${grp.l}">${subItems.map(n => `<a href="#${n.v}" data-act="nav" data-v="${n.v}" class="${G.view === n.v ? 'on' : ''}">${n.l}${badge(n.v)}</a>`).join('')}</nav>` : '';
+  const grp = groups.find(g => g.items.some(n => n.v === G.view)), subItems = grp ? grp.items : [];
+  const sub = subItems.length > 1 ? `<nav class="subnav" aria-label="${grp.l}">${subItems.map(n => `<a href="#${n.v}" data-act="nav" data-v="${n.v}" class="${G.view === n.v ? 'on' : ''}">${n.l}${badge(n.v)}</a>`).join('')}</nav>` : '';
   // senza squadra (esonero, dimissioni) le schermate del club non hanno senso: si va alla carriera
   // (la scheda Club resta visibile se ne indica uno preciso)
   if (!u && NAV.some(n => n.v === G.view && n.need) && !(G.view === 'club' && G.arg != null)) G.view = 'lavoro';
@@ -263,12 +262,17 @@ function shellView() {
 }
 A.nav = (el, e) => { e && e.preventDefault(); closeModal(); G.view = el.dataset.v; G.arg = el.dataset.arg ?? null; render(); };
 // sul telefono: le cinque sezioni più usate in basso, il resto nel menu "Altro"
-const TABS = [['home', 'Home'], ['inbox', 'Posta'], ['squadra', 'Rosa'], ['tattiche', 'Tattiche']];
+// la Posta si raggiunge dalle schede in alto della Home (il numero dei messaggi nuovi è sul pulsante Home)
+const TABS = [['home', 'Home'], ['mercato', 'Mercato'], ['squadra', 'Rosa'], ['tattiche', 'Tattiche']];
+// un pulsante resta acceso anche nelle sezioni vicine del suo gruppo
+const TAB_ALSO = { home: ['inbox', 'notizie'], mercato: ['trattative', 'trasferimenti'], squadra: ['allenamento', 'giovanili'] };
 const TABS_FREE = [['inbox', 'Posta'], ['notizie', 'Notizie'], ['competizioni', 'Coppe'], ['lavoro', 'Carriera']];
 function tabbar(W, u) {
-  const tabs = u ? TABS : TABS_FREE, n = unreadCount(W);
-  const inTabs = tabs.some(t => t[0] === G.view);
-  return tabs.map(([v, l]) => `<a href="#${v}" data-act="nav" data-v="${v}" class="${G.view === v ? 'on' : ''}">${icon(v)}${l}${v === 'inbox' && n ? `<span class="n">${n}</span>` : ''}</a>`).join('')
+  const tabs = u ? TABS : TABS_FREE, n = unreadCount(W), wy = u ? waitingYou(W) : 0;
+  const on = v => G.view === v || (u && (TAB_ALSO[v] || []).includes(G.view));
+  const inTabs = tabs.some(t => on(t[0]));
+  const num = v => (v === 'inbox' || (v === 'home' && u)) && n ? n : v === 'mercato' && wy ? wy : 0;
+  return tabs.map(([v, l]) => `<a href="#${v}" data-act="nav" data-v="${v}" class="${on(v) ? 'on' : ''}">${icon(v)}${l}${num(v) ? `<span class="n">${num(v)}</span>` : ''}</a>`).join('')
     + `<a href="#altro" data-act="moreMenu" class="${inTabs ? '' : 'on'}">${icon('altro')}Altro</a>`;
 }
 A.moreMenu = () => {

@@ -3,7 +3,7 @@ import { esc, modal } from './ui.js';
 
 export const PATCH_NOTES = [
   { v: '1.3', d: '11 dicembre 2026', t: 'Aspettative giuste e avvisi di mercato', l: [
-    'Sul telefono la Posta non compare più fra le schede in alto: c\'è già nella barra in basso.',
+    'Sul telefono la barra in basso ha Mercato al posto di Posta. La Posta si apre dalle schede in alto della Home; il numero dei messaggi nuovi è sul pulsante Home, quello delle trattative che aspettano una tua risposta su Mercato.',
     'Promesse ai giocatori: per chi arriva a stagione in corso contano solo le partite giocate dalla squadra dopo la firma, non quelle di tutta la stagione. Con meno di 6 partite a disposizione la promessa non si giudica.',
     'Trattative: il giocatore giudica il livello della tua squadra dai risultati, non dalla forza della rosa: la classifica di quest\'anno (sempre di più man mano che si gioca), a inizio stagione il piazzamento dell\'anno scorso o il prestigio del club. Una squadra prima in classifica convince più facilmente giocatori migliori.',
     'Ritiri: in primavera i giocatori anziani della tua rosa annunciano se smetteranno a fine stagione (messaggio nella posta e avviso nella scheda; non rinnovano più) e a fine stagione arriva il messaggio con chi si è ritirato.',
