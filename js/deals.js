@@ -6,7 +6,7 @@
 // in una squadra più debole di lui. Poi le visite mediche e l'annuncio ufficiale.
 import { SPECIES } from './data.js';
 import { ovr, value, natRole, teamOvr, joinBlock, levelPremium, askWage, legCount, SQUAD_MAX, LEG_MAX } from './world.js';
-import { windowOpen } from './comps.js';
+import { windowOpen, leagueId, sortTable } from './comps.js';
 import { rnd, ri, pick, clamp } from './rng.js';
 import { userTeam, msg, news, moveTo, sellerMin, money, spend, earn, ROLE_PROM } from './season.js';
 import { budgetCheck, logTx, canLose, wageBill } from './market.js';
@@ -154,12 +154,34 @@ export function acceptCounter(W, d) {
 export function quit(W, d) { if (d.end) return; close(W, d, 'quit', d.side === 'out' ? 'Hai chiuso la trattativa.' : 'Ti sei ritirato dalla trattativa.'); }
 
 // ---------- con il giocatore ----------
+// come un giocatore vede il livello del club al tavolo: dai risultati, non dalla forza della rosa.
+// Base: la forza tipica della divisione; poi conta dove sta in classifica (questa stagione, man mano che si gioca)
+// e, a inizio stagione, dove ha chiuso l'anno scorso. Il numero è sulla stessa scala della valutazione dei giocatori.
+const levelCache = new Map();
+export function clubLevel(W, t) {
+  const key = `${W.season}:${W.week}:${t.id}`;
+  if (levelCache.has(key)) return levelCache.get(key);
+  if (levelCache.size > 500) levelCache.clear();
+  const ids = W.regions[t.reg].divs[t.div], ovs = ids.map(id => teamOvr(W, W.teams[id])).sort((a, b) => a - b);
+  const med = ovs[Math.floor(ovs.length / 2)], spread = clamp((ovs.at(-1) - ovs[0]) / 2, 4, 10);
+  const L = W.comps[leagueId(t.reg, t.div)], row = L && L.tab[t.id], n = ids.length;
+  const score = pos => n > 1 ? (n - pos) / (n - 1) * 2 - 1 : 0;   // da +1 (primo) a −1 (ultimo)
+  const ls = t.last && t.last.pos != null && t.last.s === W.season - 1 ? t.last : null;
+  // senza la stagione scorsa (prima stagione) conta il prestigio del club rispetto agli altri della divisione
+  const reps = ids.map(id => W.teams[id].rep), rAvg = reps.reduce((x, y) => x + y, 0) / reps.length, rSpan = Math.max(6, (Math.max(...reps) - Math.min(...reps)) / 2);
+  const prior = !ls ? clamp((t.rep - rAvg) / rSpan, -1, 1) : ls.div > t.div ? -.3 : ls.div < t.div ? .5 : score(ls.pos);
+  const played = row ? row.p : 0, w = Math.min(1, played / 12);
+  const now = played ? score(sortTable(L.tab, L.teams).indexOf(t.id) + 1) : 0;
+  const lvl = Math.round(med + (prior * (1 - w) + now * w) * spread);
+  levelCache.set(key, lvl);
+  return lvl;
+}
 // le richieste: ruolo in squadra, clausola rescissoria (se scende di livello), durata, premio alla firma (svincolati)
 export function demands(W, p, t, renew) {
-  const prem = levelPremium(W, t, p);
+  const prem = levelPremium(W, t, p, clubLevel(W, t));
   const same = t.pl.filter(id => id !== p.id).map(id => W.players[id]).filter(q => q && !q.yt && natRole(q) === natRole(p));
   const starter = same.filter(q => ovr(q) > ovr(p)).length < (natRole(p) === 'POR' ? 1 : 2);
-  const dem = { role: prem > 1.05 || starter ? 'tit' : ovr(p) < teamOvr(W, t) - 8 || p.age >= 32 ? 'ris' : 'rot' };
+  const dem = { role: prem > 1.05 || starter ? 'tit' : ovr(p) < clubLevel(W, t) - 8 || p.age >= 32 ? 'ris' : 'rot' };
   if (prem > 1.15) dem.rc = r1(value(p) * (1.25 + Math.min(.75, (prem - 1) * .15)));
   dem.yr = p.age >= 31 ? [2, 3] : p.age >= 29 ? [2, 4] : prem > 1.15 ? [1, 3] : p.age <= 22 ? [3, 5] : [2, 5];
   if (!renew && p.team < 0) dem.bonus = r2(baseWage(W, p, t, renew) * (.6 + rnd() * .5));
@@ -174,7 +196,7 @@ function baseWage(W, p, t, renew) {
 }
 // la proposta o = { w, y, b, role, rc }: quanto chiede il giocatore con queste condizioni
 export function evalTerms(W, p, t, o, dem, renew) {
-  const prem = levelPremium(W, t, p);
+  const prem = levelPremium(W, t, p, clubLevel(W, t));
   let met = 0, mult = 1; const notes = [];
   if (dem.role === 'tit') { if (o.role === 'tit') met++; else { mult *= o.role === 'rot' ? 1.12 : 1.25; notes.push('vuole il posto da titolare'); } }
   else if (o.role === 'tit') mult *= .95;
@@ -197,7 +219,7 @@ function openTalks(W, d) {
   d.dem = demands(W, p, u, renew);
   d.cpat = renew && p.mor < 45 ? 2 : 3;
   // margine di trattativa del giocatore: chi sale di livello, gli svincolati e chi sta bene da noi concedono di più
-  { const prem = levelPremium(W, u, p); d.dem.flex = r2(Math.min(.25, .08 + rnd() * .06 + (prem < 1 ? (1 - prem) * .4 : 0) + (p.team < 0 ? .05 : 0) + (renew && p.mor > 70 ? .04 : 0) - (renew && p.mor < 45 ? .04 : 0))); d.dem.give = 0; }
+  { const prem = levelPremium(W, u, p, clubLevel(W, u)); d.dem.flex = r2(Math.min(.25, .08 + rnd() * .06 + (prem < 1 ? (1 - prem) * .4 : 0) + (p.team < 0 ? .05 : 0) + (renew && p.mor > 70 ? .04 : 0) - (renew && p.mor < 45 ? .04 : 0))); d.dem.give = 0; }
   const r = evalTerms(W, p, u, { w: 0, y: d.dem.yr[0], b: d.dem.bonus || 0, role: d.dem.role, rc: d.dem.rc || 0 }, d.dem, renew);
   d.ask = r.need;
   say(W, d, 'pl', `${pn(W, p.id)} e il suo agente: ${demandText(W, d.dem)} Con queste condizioni chiede ${money(r.need)} l'anno.`);
@@ -274,6 +296,7 @@ export function startRenew(W, p) {
   if (p.pre != null) return { why: `${pn(W, p.id)} ha già firmato un pre-contratto con ${W.teams[p.pre].n}: a fine stagione se ne va.` };
   const old = (W.deals || []).find(d => d.p === p.id && d.side === 'renew' && d.cool > now(W));
   if (old) return { why: `${pn(W, p.id)} non vuole parlare di rinnovo per ora: riprova fra qualche settimana.` };
+  if (p.ret === 1) return { why: `${pn(W, p.id)} ha deciso di ritirarsi a fine stagione: non rinnova.` };
   if (p.con.y > 3) return { why: `${pn(W, p.id)} ha ancora ${p.con.y} anni di contratto: non c'è fretta di rinnovare.` };
   if (p.mor < 25) return { why: `${pn(W, p.id)} è scontento e non vuole rinnovare.` };
   const cur = dealOf(W, p.id); if (cur) return cur.side === 'renew' ? { d: cur } : { why: 'C\'è già una trattativa in corso per lui.' };

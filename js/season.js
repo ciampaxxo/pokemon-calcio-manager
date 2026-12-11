@@ -1,6 +1,6 @@
 // Avanzamento della carriera: slot di gioco, effetti settimanali, finanze, dirigenza, mercato, fine stagione.
 import { REGIONS, homeOf, SPECIES, REGION_WEATHER, ATTR, ROLES } from './data.js';
-import { bestFormation, recount, legendaries, rebornAsYouth, isUnique, isLimited, capOf, joinBlock, levelPremium, AI_PREMIUM_MAX, legCount, SQUAD_MAX, SQUAD_MIN, LEG_MAX, DIVS, DIV_NAME, available, slotsOf, autoPick, teamOvr, ovr, ovrAt, natRole, value, askWage, makeYouth, makePlayer, pickSpecies, newStats, trSum, personName, attrs, DIV_REP } from './world.js';
+import { bestFormation, recount, legendaries, rebornAsYouth, isUnique, isLimited, capOf, joinBlock, levelPremium, AI_PREMIUM_MAX, legCount, SQUAD_MAX, SQUAD_MIN, LEG_MAX, DIVS, DIV_NAME, available, slotsOf, autoPick, teamOvr, ovr, ovrAt, natRole, value, askWage, makeYouth, makePlayer, pickSpecies, newStats, trSum, personName, attrs } from './world.js';
 import { Match, shootout, pname, analysis } from './engine.js';
 import { buildCalendar, setupComps, computeQual, fixturesFor, record, needsShootout, afterSlot, setupTypeCup, team, leagueId, cupId, CL, EL, TC, COMP_NAME, sortTable, compWinner, compRunnerUp, windowOpen, slotLabel, playoffId } from './comps.js';
 import { rnd, ri, pick, chance, clamp, shuffle, gauss } from './rng.js';
@@ -117,10 +117,9 @@ export function assignNumbers(W, t) {
     used.add(p.sh);
   }
 }
-// la posizione attesa in campionato: dal prestigio, che sale e scende con i risultati delle stagioni (non dalla forza della rosa)
 function divRank(W, t) {
   const ids = W.regions[t.reg].divs[t.div];
-  return ids.slice().sort((a, b) => W.teams[b].rep - W.teams[a].rep || a - b).indexOf(t.id) + 1;
+  return ids.slice().sort((a, b) => teamOvr(W, W.teams[b]) - teamOvr(W, W.teams[a])).indexOf(t.id) + 1;
 }
 export function setObjective(W) {
   const t = userTeam(W), r = divRank(W, t);
@@ -282,10 +281,7 @@ function settle(W, f, r) {
   if (u != null && (f.h === u || f.a === u) && league) {
     const me = W.teams[u], op = f.h === u ? A : H, my = f.h === u ? r.hg : r.ag, ot = f.h === u ? r.ag : r.hg;
     const pts = my > ot ? 3 : my === ot ? 1 : 0;
-    // i punti attesi vengono dai risultati: la media punti in campionato di questa stagione
-    // (prima della partita), e all'inizio il prestigio guadagnato nelle stagioni precedenti
-    const tab = comp.tab, ppg = (t, got) => { const row = tab[t.id] || { p: 0, pts: 0 }, n = Math.max(0, row.p - 1), prior = 1.35 + (t.rep - DIV_REP[t.div]) / 25, w = n / (n + 5); return n ? prior * (1 - w) + ((row.pts - got) / n) * w : prior; };
-    const exp = clamp(1.35 + (ppg(me, pts) - ppg(op, my < ot ? 3 : my === ot ? 1 : 0)) * .55 + (f.h === u ? .2 : -.2), .3, 2.6);
+    const exp = clamp(1.35 + (teamOvr(W, me) - teamOvr(W, op)) * .07 + (f.h === u ? .2 : -.2), .3, 2.6);
     W.user.conf = clamp(W.user.conf + (pts - exp) * (W.season === (W.user.since ?? 1) ? 2.2 : 3.2), 0, 100);
   }
   if (u != null && (f.h === u || f.a === u)) {
@@ -381,6 +377,7 @@ function finishSlot(W, P, results) {
   }
   if (u && u.pl.length < SQUAD_MIN) fillSquad(W, u, SQUAD_MIN);
   if (u) boardCheck(W);
+  if (W.week === Math.floor(W.calendar.length * .72)) retirePlans(W);
   if (userTeam(W)) weeklyMessages(W, slot);
   vacancies(W);
   W.week++; W.day = 0;
@@ -518,7 +515,7 @@ function weeklyMessages(W, slot) {
   if (tired.length >= 3) msg(W, 'fit', 'Squadra stanca', `Il preparatore segnala ${tired.length} giocatori sotto il 40% di condizione (${tired.slice(0, 4).map(p => pname(W, p.id)).join(', ')}). Valuta un allenamento di recupero o qualche rotazione.`, null, `fit_${W.season}_${W.week}`);
   // contratti in scadenza: avviso a inizio stagione, a gennaio (da lì gli altri club possono fare pre-contratti) e verso la fine
   if ([1, 21, 34].includes(W.week)) {
-    const exp = t.pl.map(id => W.players[id]).filter(p => p && !p.yt && !p.loan && p.con.y <= 1 && p.pre == null);
+    const exp = t.pl.map(id => W.players[id]).filter(p => p && !p.yt && !p.loan && p.con.y <= 1 && p.pre == null && p.ret !== 1);
     if (exp.length) msg(W, 'contract', W.week === 34 ? 'Ultimo avviso: contratti in scadenza' : 'Contratti in scadenza', `A fine stagione scadono i contratti di ${exp.map(p => `${pname(W, p.id)} (${money(p.con.w)} l'anno)`).join(', ')}. ${W.week >= 21 ? 'Da ora gli altri club possono convincerli a firmare un pre-contratto e portarli via a parametro zero. ' : ''}Tratta il rinnovo dalla scheda del giocatore o dalla pagina Trattative.`, null, `exp_${W.season}_${W.week}`);
     const two = W.week === 1 ? t.pl.map(id => W.players[id]).filter(p => p && !p.yt && !p.loan && p.con.y === 2 && ovr(p) >= teamOvr(W, t)) : [];
     if (two.length) msg(W, 'contract', 'Contratti da rinnovare per tempo', `Fra un anno e mezzo scadono i contratti di ${two.map(p => pname(W, p.id)).join(', ')}, fra i migliori della rosa. Rinnovare in anticipo evita sorprese.`, null, `exp2_${W.season}`);
@@ -530,6 +527,18 @@ function weeklyMessages(W, slot) {
 }
 
 // promesse fatte alla firma: chi si aspettava di giocare e non ha giocato è scontento
+// a primavera i giocatori anziani decidono se smettere a fine stagione; quelli della tua rosa lo annunciano
+function retirePlans(W) {
+  for (const p of Object.values(W.players)) {
+    if (p.retired || p.yt || p.ret != null) continue;
+    const age = p.age + 1;   // l'età che avrà a fine stagione
+    p.ret = age >= 33 && rnd() < (age - 32) * .2 ? 1 : 0;
+  }
+  const u = userTeam(W); if (!u) return;
+  const l = u.pl.map(id => W.players[id]).filter(p => p && p.ret === 1);
+  if (l.length) msg(W, 'squad', l.length === 1 ? `${pname(W, l[0].id)} annuncia il ritiro` : `${l.length} giocatori annunciano il ritiro`,
+    `${l.map(p => `${pname(W, p.id)} (${p.age} anni, ${p.car.ap || 0} presenze e ${p.car.g || 0} gol in carriera)`).join(', ')} ${l.length === 1 ? 'ha deciso' : 'hanno deciso'} di smettere a fine stagione. Non rinnoveranno il contratto: pensa per tempo ai sostituti.`, null, `ret_${W.season}`);
+}
 function checkPromises(W) {
   const u = userTeam(W); if (!u) return;
   const ps = u.pl.map(id => W.players[id]).filter(Boolean);
@@ -703,11 +712,7 @@ export function endSeason(W) {
   // esoneri del computer
   for (const reg of REGIONS) for (let d = 0; d < DIVS; d++) {
     const c = W.comps[leagueId(reg, d)];
-    const ord = sortTable(c.tab, c.teams);
-    ord.forEach((id, i) => { const t = W.teams[id]; if (!t.mgr.user && i + 1 - divRank(W, t) >= 4 && rnd() < .5) fire(W, t); });
-    // il prestigio segue il piazzamento, con un lento ritorno al livello della divisione
-    const mid = (ord.length + 1) / 2;
-    ord.forEach((id, i) => { const t = W.teams[id]; t.rep = clamp(Math.round(t.rep + (mid - (i + 1)) * .9 + (DIV_REP[d] - t.rep) * .08), 5, 99); });
+    sortTable(c.tab, c.teams).forEach((id, i) => { const t = W.teams[id]; if (!t.mgr.user && i + 1 - divRank(W, t) >= 4 && rnd() < .5) fire(W, t); });
   }
   W.qual = computeQual(W);
   // promozioni e retrocessioni
@@ -746,7 +751,9 @@ export function endSeason(W) {
     if (p.age > 30 && rnd() < .5) p.tr[ri(0, ATTR.length - 1)]--;
     p.car.s++;
     const t = p.team >= 0 ? W.teams[p.team] : null;
-    const retire = p.age >= 33 && rnd() < (p.age - 32) * .2;
+    // chi ha annunciato il ritiro smette; per chi non ha deciso (arrivato dopo la primavera) si tira a sorte come prima
+    const retire = p.ret != null ? p.ret === 1 : p.age >= 33 && rnd() < (p.age - 32) * .2;
+    delete p.ret;
     if (retire) { if (t && t.id === W.user?.team) sum.retired.push(p.id); retirePlayer(W, p); continue; }
     if (!t || p.yt) continue;
     p.con.y--;
@@ -768,6 +775,11 @@ export function endSeason(W) {
   }
   // i conteggi servono a rispettare l'unicità dei nuovi arrivi
   const C = recount(W);
+  if (sum.retired.length && W.user) {
+    const l = sum.retired.map(id => W.players[id]).filter(Boolean);
+    msg(W, 'squad', l.length === 1 ? `Si ritira ${pname(W, l[0].id)}` : `Si ritirano ${l.length} giocatori`,
+      `Lasciano il calcio giocato: ${l.map(p => `${pname(W, p.id)} (${p.age} anni, ${p.car.ap || 0} presenze, ${p.car.g || 0} gol)`).join(', ')}. ${l.length === 1 ? 'Non fa' : 'Non fanno'} più parte della rosa: grazie di tutto.`);
+  }
   // un leggendario che non esiste (mai comparso o ritirato) può arrivare, giovanissimo, nelle giovanili
   for (const sp of legendaries()) {
     if (C['s' + sp] || rnd() > .03) continue;

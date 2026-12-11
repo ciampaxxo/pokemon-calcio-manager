@@ -8,7 +8,7 @@ export const TEAMS_PER_DIV = 10;
 export const DIV_NAME = ['Prima Divisione', 'Seconda Divisione', 'Terza Divisione', 'Quarta Divisione', 'Quinta Divisione', 'Sesta Divisione'];
 // OVR medio dei titolari per divisione
 export const DIV_Q = [66, 60, 54, 48, 43, 39];
-export const DIV_REP = [78, 58, 42, 30, 20, 12];
+const DIV_REP = [78, 58, 42, 30, 20, 12];
 
 // città e luoghi delle regioni, con i nomi dei giochi in italiano (Galar, Alola e Paldea li tengono originali)
 export const CITIES = {

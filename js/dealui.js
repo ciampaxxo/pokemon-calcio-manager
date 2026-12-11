@@ -66,7 +66,7 @@ function actions(Wd, d, p, u, club) {
   }
   // il tavolo con il giocatore
   const dem = d.dem, t = d.terms || { w: d.ask, y: Math.min(dem.yr[1], Math.max(dem.yr[0], 3)), b: dem.bonus || 0, role: dem.role, rc: dem.rc || 0 };
-  const prem = levelPremium(Wd, u, p);
+  const prem = levelPremium(Wd, u, p, D.clubLevel(Wd, u));
   const ok = (c, txt) => `<li class="${d.terms ? (c ? 'good' : 'bad') : ''}">${d.terms ? (c ? '✓ ' : '✗ ') : ''}${txt}</li>`;
   const tt = d.terms;
   const list = [ok(tt && (dem.role !== 'tit' || tt.role === 'tit') && !(dem.role === 'rot' && tt.role === 'ris'), `Ruolo: ${ROLE_PROM[dem.role].n.toLowerCase()}`),
@@ -76,7 +76,7 @@ function actions(Wd, d, p, u, club) {
   return `<div class="card" style="display:grid;gap:8px"><h3>${d.side === 'renew' ? 'Rinnovo del contratto' : 'Contratto del giocatore'}</h3>
     ${d.deal ? `<p style="margin:0">Accordo con ${esc(club.n)}: <b>${esc(D.describe(Wd, d.deal))}</b>.</p>` : ''}
     <div class="grid g2" style="gap:10px"><div><h4>Le sue richieste</h4><ul class="dem">${list.join('')}</ul></div>
-    <div><h4>Stipendio</h4><p style="margin:0">Ora chiede <b>${money(d.ask)}</b> l'anno.</p>${prem > 1.04 ? `<p class="mut" style="margin:4px 0 0">Per lui ${esc(u.n)} è una squadra più debole: chiede ${Math.round((prem - 1) * 100)}% in più. Ogni richiesta accolta (ruolo, durata, clausola) riduce questo sovrapprezzo di un quinto.</p>` : ''}<p class="mut" style="margin:4px 0 0">Pazienza ${dots(d.cpat)}</p></div></div>
+    <div><h4>Stipendio</h4><p style="margin:0">Ora chiede <b>${money(d.ask)}</b> l'anno.</p>${prem > 1.04 ? `<p class="mut" style="margin:4px 0 0">Per lui ${esc(u.n)} vale ${D.clubLevel(Wd, u)} (lo giudica dai risultati: classifica di quest'anno e, a inizio stagione, quella dell'anno scorso), meno del suo livello: chiede ${Math.round((prem - 1) * 100)}% in più. Ogni richiesta accolta (ruolo, durata, clausola) riduce questo sovrapprezzo di un quinto.</p>` : ''}<p class="mut" style="margin:4px 0 0">Pazienza ${dots(d.cpat)}</p></div></div>
     <div class="row">${mIn('cw', 'Stipendio annuo', +t.w || 0)}
     <label class="f">Anni${sel('cy', [1, 2, 3, 4, 5].map(v => [v, v]), t.y)}</label>
     ${mIn('cb', 'Premio alla firma', +t.b || 0)}
