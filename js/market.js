@@ -141,6 +141,8 @@ function tryBuy(W, t, listed, idx, up = false) {
   for (const [, p] of band.length > 60 ? shuffle(band.slice()).slice(0, 60) : band) pool.add(p);
   for (let k = 0; k < 20; k++) { const o = pick(W.teams); if (o !== t && !isUser(W, o) && o.rep <= t.rep + 8) { const p = W.players[pick(o.pl)]; if (p) pool.add(p); } }
   for (let k = 0; k < 25 && W.fa.length; k++) { const p = W.players[pick(W.fa)]; if (p) pool.add(p); }
+  // i migliori svincolati non restano a spasso: ogni club li tiene d'occhio
+  for (const p of topFA(W)) pool.add(p);
   let best = null, bs = -1e9;
   const lvl = teamOvr(W, t), pend = new Set((W.pend || []).map(d => d.p)), legFull = legCount(W, t) >= LEG_MAX;
   for (const p of pool) {
@@ -180,6 +182,12 @@ function tryBuy(W, t, listed, idx, up = false) {
   makeRoom(W, t); transfer(W, p, t, fee, best.w, ri(2, 4));
 }
 // primo indice con valore sotto la soglia, in un archivio ordinato dal più forte
+let faTop = null;
+function topFA(W) {
+  const k = `${W.season}:${W.week}:${W.day || 0}:${W.fa.length}`;
+  if (!faTop || faTop.k !== k) faTop = { k, l: W.fa.map(id => W.players[id]).filter(p => p && !p.inj).sort((a, b) => ovr(b) - ovr(a)).slice(0, 40) };
+  return faTop.l;
+}
 function firstBelow(arr, v) { let a = 0, b = arr.length; while (a < b) { const m = (a + b) >> 1; if (arr[m][0] >= v) a = m + 1; else b = m; } return a; }
 function nextWeekOpen(W) { W.week++; const o = windowOpen(W); W.week--; return o; }
 function settlePending(W) {

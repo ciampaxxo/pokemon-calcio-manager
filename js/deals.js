@@ -105,7 +105,7 @@ function clubReply(W, d) {
   d.wait = 'you'; d.exp = now(W) + 4;
   // sotto il minimo dichiarato c'è un margine nascosto: più ampio se il club ha bisogno di soldi,
   // se il giocatore vuole partire o se il contratto sta per scadere. Si concede solo dopo almeno un giro.
-  if (d.floor == null) d.floor = r1(R * (1 - Math.min(.16, .03 + rnd() * .04 + (t.bal < 0 ? .05 : 0) + (p.mor < 45 ? .03 : 0) + (p.con.y <= 1 ? .04 : 0) + (p.list ? .03 : 0))));
+  if (d.floor == null) d.floor = r1(R * (1 - Math.min(.22, .06 + rnd() * .06 + .06 * windowProgress(W) + (t.bal < 0 ? .05 : 0) + (p.mor < 45 ? .03 : 0) + (p.con.y <= 1 ? .04 : 0) + (p.list ? .03 : 0))));
   d.round = (d.round || 0) + 1;
   const prevV = d.lastV ?? 0; d.lastV = V;
   if (V >= R || (d.round > 1 && V >= d.floor)) return agreeClub(W, d, o, V >= R ? `${t.n} accetta: ${describe(W, o)}.` : `${t.n} ci pensa a lungo, poi accetta: ${describe(W, o)}.`);
@@ -115,10 +115,10 @@ function clubReply(W, d) {
   if (d.pat <= 0) { close(W, d, 'dead', `${t.n} interrompe la trattativa: ne riparliamo fra una settimana.`, 7); return note(W, d, `${t.n} chiude la trattativa per ${pn(W, p.id)}`); }
   // la richiesta scende verso la tua offerta: di più se hai rilanciato, e dal secondo giro anche sotto il minimo
   const old = d.ask;
-  if (!old) d.ask = R * (V >= R * .85 ? 1.03 + rnd() * .07 : 1.08 + rnd() * .12);
+  if (!old) d.ask = R * (V >= R * .85 ? 1.02 + rnd() * .05 : 1.05 + rnd() * .08);
   else {
     const raise = Math.max(0, V - prevV), gap = Math.max(1e-6, old - prevV);
-    const k = Math.min(.75, .35 + rnd() * .1 + .45 * Math.min(1, raise / gap));
+    const k = Math.min(.8, .45 + rnd() * .1 + .4 * Math.min(1, raise / gap));
     d.ask = Math.max(d.floor, old - (old - V) * k);
     // vicini: si chiude a metà strada
     if ((d.ask - V) / d.ask < .06) d.ask = Math.max(d.floor, (d.ask + V) / 2);
@@ -184,7 +184,9 @@ export function demands(W, p, t, renew) {
   const dem = { role: prem > 1.05 || starter ? 'tit' : ovr(p) < clubLevel(W, t) - 8 || p.age >= 32 ? 'ris' : 'rot' };
   if (prem > 1.15) dem.rc = r1(value(p) * (1.25 + Math.min(.75, (prem - 1) * .15)));
   dem.yr = p.age >= 31 ? [2, 3] : p.age >= 29 ? [2, 4] : prem > 1.15 ? [1, 3] : p.age <= 22 ? [3, 5] : [2, 5];
-  if (!renew && p.team < 0) dem.bonus = r2(baseWage(W, p, t, renew) * (.6 + rnd() * .5));
+  // gli svincolati non costano un cartellino, ma il loro agente chiede un premio alla firma legato al valore;
+  // man mano che il mercato va avanti senza una squadra, le pretese calano
+  if (!renew && p.team < 0) dem.bonus = r2(Math.max(baseWage(W, p, t, renew) * (.6 + rnd() * .5), value(p) * (.25 + rnd() * .15)) * faFade(W));
   return dem;
 }
 function baseWage(W, p, t, renew) {
@@ -192,8 +194,20 @@ function baseWage(W, p, t, renew) {
   const cur = !renew && p.team >= 0 ? W.teams[p.team] : null;
   if (cur && cur.rep > t.rep) b *= 1 + (cur.rep - t.rep) / 100;
   if (renew && p.mor < 45) b *= 1.25;
+  if (!renew && p.team < 0) b *= 1.15 * faFade(W);
   return b;
 }
+// quanto è avanti la finestra di mercato (0 al primo giorno, 1 all'ultimo)
+const weekOpen = (W, w) => w < 4 || ['L9', 'L10', 'E5', 'L11'].includes(W.calendar[w]);
+export function windowProgress(W) {
+  if (!windowOpen(W)) return 1;
+  let a = W.week, b = W.week;
+  while (a > 0 && weekOpen(W, a - 1)) a--;
+  while (b + 1 < W.calendar.length && weekOpen(W, b + 1)) b++;
+  return clamp(((W.week - a) * 7 + (W.day || 0)) / Math.max(1, (b - a + 1) * 7 - 1), 0, 1);
+}
+// le pretese di uno svincolato: piene a inizio finestra, fino a un quarto in meno alla fine
+export const faFade = W => 1 - .25 * windowProgress(W);
 // la proposta o = { w, y, b, role, rc }: quanto chiede il giocatore con queste condizioni
 export function evalTerms(W, p, t, o, dem, renew) {
   const prem = levelPremium(W, t, p, clubLevel(W, t));
@@ -219,7 +233,7 @@ function openTalks(W, d) {
   d.dem = demands(W, p, u, renew);
   d.cpat = renew && p.mor < 45 ? 2 : 3;
   // margine di trattativa del giocatore: chi sale di livello, gli svincolati e chi sta bene da noi concedono di più
-  { const prem = levelPremium(W, u, p, clubLevel(W, u)); d.dem.flex = r2(Math.min(.25, .08 + rnd() * .06 + (prem < 1 ? (1 - prem) * .4 : 0) + (p.team < 0 ? .05 : 0) + (renew && p.mor > 70 ? .04 : 0) - (renew && p.mor < 45 ? .04 : 0))); d.dem.give = 0; }
+  { const prem = levelPremium(W, u, p, clubLevel(W, u)); d.dem.flex = r2(Math.min(.3, .11 + rnd() * .07 + (prem < 1 ? (1 - prem) * .4 : 0) + (p.team < 0 ? .05 : 0) + (renew && p.mor > 70 ? .04 : 0) - (renew && p.mor < 45 ? .04 : 0))); d.dem.give = 0; }
   const r = evalTerms(W, p, u, { w: 0, y: d.dem.yr[0], b: d.dem.bonus || 0, role: d.dem.role, rc: d.dem.rc || 0 }, d.dem, renew);
   d.ask = r.need;
   say(W, d, 'pl', `${pn(W, p.id)} e il suo agente: ${demandText(W, d.dem)} Con queste condizioni chiede ${money(r.need)} l'anno.`);
@@ -258,7 +272,7 @@ export function proposeTerms(W, d, o) {
   // il giocatore si avvicina alla tua offerta, fino al suo margine: di più se le altre richieste sono accolte
   const dem = d.dem, prevAsk = d.ask;
   if (dem.flex && r.ratio < 1) {
-    const gap = 1 - r.ratio, k = (.25 + rnd() * .12) * (r.ratio < .75 ? .4 : 1) * (1 + .15 * r.met);
+    const gap = 1 - r.ratio, k = (.32 + rnd() * .13) * (r.ratio < .75 ? .5 : 1) * (1 + .15 * r.met);
     dem.give = r2(Math.min(dem.flex, (dem.give || 0) + gap * k));
   }
   const r2b = evalTerms(W, p, u, o, dem, renew);
@@ -563,6 +577,7 @@ export function advice(W, d) {
     const tips = [];
     if (all.prem > 1.04) tips.push(`per lui scendere di livello si paga: accogliendo ruolo, durata${dem.rc ? ' e clausola' : ''} il sovrapprezzo cala`);
     if (dem.role === 'tit') tips.push('promettergli il posto da titolare vale molto, ma se poi non gioca il morale crolla');
+    if (p.team < 0 && windowOpen(W)) tips.push(windowProgress(W) < .9 ? `è svincolato: più il mercato va avanti senza una squadra, più abbassa le pretese (oggi ${Math.round(25 * windowProgress(W))}% in meno, fino al 25% a fine finestra), ma nel frattempo un altro club potrebbe prenderlo` : 'è svincolato e il mercato sta per chiudere: ha già abbassato le pretese al minimo')
     return `L'allenatore in seconda: accogliendo tutte le richieste chiederebbe circa ${money(all.need)} l'anno${dem.bonus ? `, più ${money(dem.bonus)} alla firma` : ''}.${tips.length ? ' ' + tips.join('; ') + '.' : ''}`;
   }
   return null;

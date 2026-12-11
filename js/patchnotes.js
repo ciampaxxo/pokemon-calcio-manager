@@ -2,6 +2,13 @@
 import { esc, modal } from './ui.js';
 
 export const PATCH_NOTES = [
+  { v: '1.4', d: '11 dicembre 2026', t: 'Mercato più equilibrato', l: [
+    'Svincolati: niente cartellino, ma l\'agente chiede un premio alla firma legato al valore del giocatore (circa un quarto/un terzo del valore) e uno stipendio un po\' più alto. Le pretese calano man mano che la finestra va avanti, fino a un quarto in meno all\'ultimo giorno: non conviene più fare tutto il primo giorno.',
+    'Giovani svincolati: i club del computer tengono i loro talenti delle giovanili (potenziale alto) invece di svincolarli a 18 anni; fra i nuovi svincolati i giovanissimi sono pochi e meno pronti.',
+    'I club del computer tengono d\'occhio i migliori svincolati e li ingaggiano durante il mercato.',
+    'Prezzi dei club più bassi: i titolari costano poco sopra il loro valore, le riserve un po\' sotto, e con 1-2 anni di contratto il prezzo scende.',
+    'Trattative più morbide: il club parte da una richiesta più vicina al minimo, scende più in fretta verso la tua offerta e ha un margine nascosto più ampio, che cresce verso la fine del mercato. Anche il giocatore concede di più sullo stipendio.'
+  ] },
   { v: '1.3', d: '11 dicembre 2026', t: 'Aspettative giuste e avvisi di mercato', l: [
     'Sul telefono la barra in basso ha Mercato al posto di Posta. La Posta si apre dalle schede in alto della Home; il numero dei messaggi nuovi è sul pulsante Home, quello delle trattative che aspettano una tua risposta su Mercato.',
     'Promesse ai giocatori: per chi arriva a stagione in corso contano solo le partite giocate dalla squadra dopo la firma, non quelle di tutta la stagione. Con meno di 6 partite a disposizione la promessa non si giudica.',

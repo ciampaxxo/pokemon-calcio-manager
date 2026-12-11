@@ -539,6 +539,11 @@ function retirePlans(W) {
   if (l.length) msg(W, 'squad', l.length === 1 ? `${pname(W, l[0].id)} annuncia il ritiro` : `${l.length} giocatori annunciano il ritiro`,
     `${l.map(p => `${pname(W, p.id)} (${p.age} anni, ${p.car.ap || 0} presenze e ${p.car.g || 0} gol in carriera)`).join(', ')} ${l.length === 1 ? 'ha deciso' : 'hanno deciso'} di smettere a fine stagione. Non rinnoveranno il contratto: pensa per tempo ai sostituti.`, null, `ret_${W.season}`);
 }
+// nuovi svincolati: soprattutto giocatori fatti; i giovanissimi sono pochi e meno pronti
+function newFA(W, C) {
+  const role = pick(ROLES), young = rnd() < .12, age = young ? ri(18, 20) : ri(21, 33);
+  return makePlayer(W, pickSpecies(role, (young ? 36 : 38) + rnd() * (young ? 14 : 22), age, pick(REGIONS), C), age, { rep: 20 });
+}
 function checkPromises(W) {
   const u = userTeam(W); if (!u) return;
   const ps = u.pl.map(id => W.players[id]).filter(Boolean);
@@ -560,9 +565,10 @@ function checkPromises(W) {
 // ---------- mercato ----------
 export function sellerMin(W, p, buyer) {
   const t = W.teams[p.team]; if (!t) return value(p) * .8;
-  const key = t.xi.includes(p.id) ? 1.35 : 1.1;
-  const repGap = buyer ? clamp((t.rep - buyer.rep) / 100, -.2, .3) : 0;
-  const yrs = p.con.y <= 1 ? .75 : 1;
+  // titolari un po' sopra il valore, riserve un po' sotto; il contratto corto abbassa il prezzo
+  const key = t.xi.includes(p.id) ? 1.15 : .95;
+  const repGap = buyer ? clamp((t.rep - buyer.rep) / 100, -.2, .25) : 0;
+  const yrs = p.con.y <= 1 ? .7 : p.con.y === 2 ? .88 : 1;
   return Math.max(.01, Math.round(value(p) * key * (1 + repGap) * yrs * 100) / 100);
 }
 export function evaluateBid(W, buyer, p, fee) {
@@ -796,7 +802,9 @@ export function endSeason(W) {
       if (p.age >= 18 && !isU) {
         // promosso solo se serve o se vale almeno quanto la metà bassa della rosa
         const sq = t.pl.map(x => W.players[x]).sort((a, b) => ovr(a) - ovr(b)), worst = sq[0], mid = sq[Math.floor(sq.length / 2)];
-        if (t.pl.length < SQUAD_START || (mid && ovr(p) >= ovr(mid) - 6 && (t.pl.length < aiTarget(t) || ovr(p) > ovr(worst) + 2))) {
+        // i talenti (potenziale alto) restano al club anche se non sono ancora pronti: si svincola solo chi promette poco
+        const prospect = p.pot >= 7 && worst && worst.age >= 24;
+        if (t.pl.length < SQUAD_START || prospect || (mid && ovr(p) >= ovr(mid) - 6 && (t.pl.length < aiTarget(t) || ovr(p) > ovr(worst) + 2))) {
           if (t.pl.length >= aiTarget(t)) moveTo(W, worst, null, 0, 0, 0);
           t.yth = t.yth.filter(x => x !== id); t.pl.push(id); p.yt = 0; p.con = { w: askWage(p, t.rep), y: 3 };
         }
@@ -815,7 +823,7 @@ export function endSeason(W) {
   const FA_MIN = W.teams.length * 2, FA_MAX = W.teams.length * 3.5;
   W.fa = W.fa.filter(id => { const p = W.players[id]; if (!p || p.age > 35) { if (p) retirePlayer(W, p); return false; } return true; });
   if (W.fa.length > FA_MAX) { const keep = W.fa.map(id => W.players[id]).sort((a, b) => ovr(b) - ovr(a)); for (const p of keep.slice(FA_MAX)) retirePlayer(W, p); }
-  while (W.fa.length < FA_MIN) { const role = pick(ROLES), age = ri(18, 33); const p = makePlayer(W, pickSpecies(role, 38 + rnd() * 22, age, pick(REGIONS), C), age, { rep: 20 }); W.fa.push(p.id); }
+  while (W.fa.length < FA_MIN) W.fa.push(newFA(W, C).id);
   // a chi resta con la rosa corta
   for (const t of W.teams) if (!(t.mgr && t.mgr.user)) while (t.pl.length < SQUAD_START && W.fa.length) {
     const ok = W.fa.map(id => W.players[id]).filter(p => p && !joinBlock(W, t, p));
@@ -824,7 +832,7 @@ export function endSeason(W) {
     if (!c.length) break;
     const p = pick(c); moveTo(W, p, t, 0, wageAsk(W, p, t), ri(1, 3));
   }
-  while (W.fa.length < FA_MIN) { const role = pick(ROLES), age = ri(18, 33); const p = makePlayer(W, pickSpecies(role, 38 + rnd() * 22, age, pick(REGIONS), C), age, { rep: 20 }); W.fa.push(p.id); }
+  while (W.fa.length < FA_MIN) W.fa.push(newFA(W, C).id);
   if (u && userTeam(W)) msg(W, 'board', `Fine della stagione ${W.season}`, `${u.n} chiude ${sum.user.pos}° in ${DIV_NAME[sum.user.obj ? u.div : 0]}. Obiettivo (${W.user.obj.txt}) ${sum.user.ok ? 'raggiunto' : 'mancato'}.`);
   // i Pokémon unici ritirati quest'anno rinascono nelle giovanili: la specie non sparisce dal mondo
   const C2 = recount(W);
