@@ -37,6 +37,7 @@ function dealView(Wd, d) {
       <div class="row mut" style="font-size:14px"><span>Budget mercato ${money(Wd.user.tb ?? u.bal)}</span>${room != null ? `<span>Margine stipendi ${money(room)} l'anno</span>` : ''}<span class="pill">${esc(dealStatus(Wd, d))}</span></div>
     </div></div>
     ${log ? `<div class="dlog">${log}</div>` : ''}
+    ${(a => a ? `<div class="tip"><b>Consiglio dello staff</b><br>${esc(a)}</div>` : '')(D.advice(Wd, d))}
     ${actions(Wd, d, p, u, club)}`;
 }
 function actions(Wd, d, p, u, club) {

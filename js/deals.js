@@ -447,3 +447,39 @@ export function preContracts(W) {
   }
 }
 export const wageRoom = (W, u) => W.user.wb != null ? r2(W.user.wb - wageBill(W, u)) : null;
+
+// ---------- i consigli dello staff durante la trattativa ----------
+// L'osservatore stima il margine del club (più preciso con una regione ben osservata e un osservatore bravo);
+// con il giocatore, l'allenatore in seconda dice quanto chiederebbe accogliendo tutte le richieste.
+function noise(W, d, spread) {
+  const st = W.user.staff && W.user.staff.scout ? W.user.staff.scout.st : 2;
+  const p = W.players[d.p], t = p.team >= 0 ? W.teams[p.team] : null;
+  const kn = t ? (W.user.kn[t.reg] ?? 15) : 70;
+  const e = clamp((100 - kn) / 400 + (5 - st) * .025, .03, .25) * spread;
+  // errore fisso per trattativa: rivedere la stima non la cambia
+  const h = ((d.id * 9301 + 49297) % 233280) / 233280;
+  return { e, bias: (h - .5) * e };
+}
+export function advice(W, d) {
+  if (d.end) return null;
+  const p = W.players[d.p];
+  if (d.side === 'in' && d.st === 'club' && d.res) {
+    const { e, bias } = noise(W, d, 1), mid = d.res * (1 + bias);
+    const lo = r1(mid * (1 - e)), hi = r1(mid * (1 + e));
+    const last = d.counter ? ` La loro richiesta di ${money(d.counter.fee)} è ${d.counter.fee > hi ? 'sopra' : 'dentro'} la nostra stima.` : '';
+    return `Il tuo osservatore stima che ${W.teams[d.club].n} accetterebbe fra ${money(lo)} e ${money(hi)} (con pagamento subito). Un'offerta sensata parte da ${money(r1(lo * .95))}; sotto ${money(r1(mid * .5))} il club si irrita.${last}`;
+  }
+  if (d.side === 'out' && d.st === 'club' && d.max) {
+    const { e, bias } = noise(W, d, .8), mid = d.max * (1 + bias);
+    return `Secondo il tuo staff ${W.teams[d.club].n} potrebbe spingersi fino a circa ${money(r1(mid * (1 - e / 2)))}-${money(r1(mid * (1 + e / 2)))}. Chiedere di più rischia di farli ritirare. Valore stimato del giocatore: ${money(value(p))}.`;
+  }
+  if (d.st === 'player' && d.dem) {
+    const u = userTeam(W), renew = d.side === 'renew', dem = d.dem;
+    const all = evalTerms(W, p, u, { w: 0, y: Math.min(dem.yr[1], Math.max(dem.yr[0], 3)), b: dem.bonus || 0, role: dem.role, rc: dem.rc || 0 }, dem, renew);
+    const tips = [];
+    if (all.prem > 1.04) tips.push(`per lui scendere di livello si paga: accogliendo ruolo, durata${dem.rc ? ' e clausola' : ''} il sovrapprezzo cala`);
+    if (dem.role === 'tit') tips.push('promettergli il posto da titolare vale molto, ma se poi non gioca il morale crolla');
+    return `L'allenatore in seconda: accogliendo tutte le richieste chiederebbe circa ${money(all.need)} l'anno${dem.bonus ? `, più ${money(dem.bonus)} alla firma` : ''}.${tips.length ? ' ' + tips.join('; ') + '.' : ''}`;
+  }
+  return null;
+}

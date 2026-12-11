@@ -21,13 +21,19 @@ export const CITIES = {
   Alola: ['Iki', "Hau'oli", 'Heahea', 'Paniola', 'Konikoni', 'Malie', 'Po', 'Hano', 'Poni', 'Melemele', 'Akala', "Ula'ula"],
   Galar: ['Postwick', 'Wedgehurst', 'Motostoke', 'Turffield', 'Hulbury', 'Hammerlocke', 'Stow-on-Side', 'Ballonlea', 'Circhester', 'Spikemuth', 'Wyndon', 'Freezington'],
   Paldea: ['Mesagoza', 'Cabo Poco', 'Los Platos', 'Cortondo', 'Artazon', 'Levincia', 'Cascarrafa', 'Porto Marinada', 'Medali', 'Montenevera', 'Alfornada', 'Zapapico', 'Glaseado'],
-  Insubria: ['Milano', 'Como', 'Varese', 'Lecco', 'Monza', 'Lugano', 'Bellinzona', 'Locarno', 'Mendrisio', 'Novara', 'Verbania', 'Busto Arsizio', 'Gallarate', 'Legnano', 'Saronno', 'Cantù']
+  Insubria: ['Belgiro', 'Vergate', 'Nebbiate', 'Valforno', 'Borgo Gran cima', 'ValSonda', 'Borgo Olona', 'Cerchia', 'Verde Pista', 'Borgo Mosto', 'Mediolanum']
 };
 export const PATTERNS = ['AC {c}', 'Atletico {c}', 'Real {c}', 'Sporting {c}', 'Dinamo {c}', 'US {c}', 'Olimpica {c}', 'Pro {c}', 'Polisportiva {c}', 'Inter {c}', 'Unione {c}', '{c} FC', 'Calcio {c}', 'Vis {c}', 'Virtus {c}', 'Audace {c}'];
 export const COLORS = ['#c8102e', '#0b3d91', '#1d7a3e', '#111111', '#6c2a8c', '#e86f1c', '#f2c230', '#5b9bd5', '#7a1f2b', '#0e7c7b', '#ffffff', '#8a8d91', '#d6336c', '#2f4f4f'];
 const FIRST = ['Ash', 'Brock', 'Misty', 'Gary', 'Erika', 'Koga', 'Blaine', 'Sabrina', 'Bruno', 'Lance', 'Karen', 'Will', 'Clair', 'Jasmine', 'Pryce', 'Morty', 'Chuck', 'Norman', 'Flannery', 'Wallace', 'Winona', 'Roxanne', 'Wattson', 'Sidney', 'Phoebe', 'Drake', 'Glacia', 'Cynthia', 'Roark', 'Gardenia', 'Maylene', 'Fantina', 'Byron', 'Candice', 'Volkner', 'Aaron', 'Bertha', 'Flint', 'Lucian', 'Cheren', 'Roxie', 'Burgh', 'Elesa', 'Clay', 'Skyla', 'Drayden', 'Marlon', 'Viola', 'Grant', 'Korrina', 'Ramos', 'Clemont', 'Valerie', 'Olympia', 'Wulfric', 'Hala', 'Olivia', 'Nanu', 'Hapu', 'Kukui', 'Milo', 'Nessa', 'Kabu', 'Bea', 'Allister', 'Opal', 'Gordie', 'Melony', 'Piers', 'Raihan', 'Leon', 'Katy', 'Brassius', 'Iono', 'Kofu', 'Larry', 'Ryme', 'Tulip', 'Grusha', 'Geeta', 'Rika', 'Poppy', 'Hassel'];
 const LAST = ['Oak', 'Elm', 'Birch', 'Rowan', 'Juniper', 'Sycamore', 'Magnolia', 'Sada', 'Turo', 'Kukui', 'Ivy', 'Willow', 'Cedar', 'Hawthorn', 'Bellis', 'Redwood', 'Holloway', 'Marsh', 'Stone', 'Brook', 'Field', 'Ridge', 'Vale', 'Crest', 'Harbor', 'Glen', 'Moor', 'Ash'];
 
+// sigla di tre lettere: nei nomi composti si salta la parola generica (Borgo Olona → OLO, Isola Cannella → CAN)
+const GENERIC = /^(borgo|porto|lago|monte|isola|isole|bosco|rovine|altopiano|castel|cabo|los|di|d'|verde|val)$/i;
+export function shortOf(city) {
+  const w = city.split(/[\s']+/).filter(Boolean), main = w.find(x => !GENERIC.test(x) && x.length > 2) || w[0];
+  return main.normalize('NFD').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase();
+}
 export function personName() { return pick(FIRST) + ' ' + pick(LAST); }
 
 // ---------- giocatori ----------
@@ -294,7 +300,7 @@ export function makeWorld(seedVal) {
         const [c1, c2] = teamColors();
         const rep = Math.round(clamp(DIV_REP[d] + gauss() * 6, 5, 98));
         const t = {
-          id: tid++, n, city, sh: (city.replace(/[^A-Za-z]/g, '').slice(0, 3)).toUpperCase(), reg, div: d, c1, c2,
+          id: tid++, n, city, sh: shortOf(city), reg, div: d, c1, c2,
           crest: ri(0, 5), rep, bal: Math.round([140, 45, 16, 7, 4, 3][d] * (0.6 + rnd() * .8) * 10) / 10,
           stad: Math.round((DIV_REP[d] * 600 + ri(-3000, 3000)) / 500) * 500,
           fac: { st: clamp(5 - d + ri(-1, 0), 1, 5), tr: clamp(5 - d + ri(-1, 0), 1, 5), yo: clamp(ri(1, 5) - (d > 2 ? 1 : 0), 1, 5) },

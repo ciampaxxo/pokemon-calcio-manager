@@ -1,7 +1,7 @@
 // La partita in diretta: cronaca minuto per minuto, cambi e tattica a gara in corso.
 import { SPECIES, WEATHER, ROLE_NAME } from './data.js';
 import { ovrAt } from './world.js';
-import { Match, shootout, STYLES, DIALS } from './engine.js';
+import { Match, shootout, STYLES, DIALS, SHOUTS, analysis } from './engine.js';
 import { team, needsShootout } from './comps.js';
 import { runSlot } from './season.js';
 import { esc, crest, sprite, bar, fitCol, roleTag, toast, pName, boardName } from './ui.js';
@@ -67,6 +67,7 @@ function teamPanel(G) {
   const on = s.on.slice().sort((a, b) => b.y - a.y);
   return `<div class="card" style="display:grid;gap:10px"><div class="row sp"><h3>La tua squadra</h3><span class="pill">Cambi rimasti: ${s.subs}</span></div>
     <div class="row">${sel2('lvStyle', Object.entries(STYLES).map(([k, v]) => [k, v.n]), s.tac.style)}${Object.entries(DIALS).map(([k, v]) => sel2('lvDial', v.map((l, i) => [i, { tempo: 'Ritmo: ', line: 'Linea: ', press: 'Pressione: ' }[k] + l.toLowerCase()]), s.tac[k], `data-k="${k}"`)).join('')}</div>
+    <div class="row" style="gap:6px"><small class="mut" style="width:100%">Indicazioni dalla panchina${s.shout && m.min < s.shout.until ? ` · attiva: ${esc(SHOUTS[s.shout.k].n)} fino al ${s.shout.until}'` : ''}</small>${Object.entries(SHOUTS).map(([k, v]) => `<button class="btn sm" data-act="lvShout" data-k="${k}" title="${esc(v.d)}" ${m.done || (s.shout && m.min < s.shout.next) ? 'disabled' : ''}>${esc(v.n)}</button>`).join('')}</div>
     <p class="mut" style="margin:0">${L.out != null ? 'Ora scegli chi entra dalla panchina.' : 'Per un cambio tocca prima chi esce, poi chi entra.'}</p>
     <div class="tw"><table><tbody>${on.map(x => `<tr class="click ${L.out === x.id ? 'me' : ''}" data-act="lvOut" data-id="${x.id}"><td>${roleTag(x.role)}</td><td><span class="pn">${sprite(x.p.sp)}<b>${esc(pName(x.p))}</b>${x.yc ? ' <span class="tag" style="background:#e6c200;color:#111">G</span>' : ''}${x.hurt ? ' <span class="tag" style="background:#5a2420">INF</span>' : ''}</span></td><td style="min-width:60px">${bar(x.p.fit, 100, fitCol(x.p.fit))}</td><td class="r num">${(m.rt[x.id] ?? 6).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>
     <h4>Panchina</h4><div class="tw"><table><tbody>${s.bench.map(id => { const p = W.players[id]; const outX = s.on.find(x => x.id === L.out); return `<tr class="${L.out != null ? 'click' : ''}" ${L.out != null ? `data-act="lvIn" data-id="${id}"` : ''}><td>${roleTag(SPECIES[p.sp].role)}</td><td><span class="pn">${sprite(p.sp)}<b>${esc(pName(p))}</b></span></td><td class="r">${outX ? `<span class="mut">come ${outX.role}</span> <b>${ovrAt(p, outX.role)}</b>` : ''}</td></tr>`; }).join('') || '<tr><td class="mut">Nessuno</td></tr>'}</tbody></table></div></div>`;
@@ -120,6 +121,7 @@ A.lvIn = el => {
   if (m.pendingInjury === outX.id) m.pendingInjury = null;
   L.out = null; L.sig = null; update(G());
 };
+A.lvShout = el => { const L = G().live; if (!L || L.m.done) return; const r = L.m.shout(L.side, el.dataset.k); toast(r.txt); update(G()); };
 A.lvStyle = el => { const L = G().live; L.m.s[L.side].tac.style = el.value; L.m.calc(); };
 A.lvDial = el => { const L = G().live; L.m.s[L.side].tac[el.dataset.k] = +el.value; L.m.calc(); };
 function finishShootout(G) {
@@ -131,7 +133,7 @@ function finishShootout(G) {
 A.lvEnd = () => {
   const g = G(), L = g.live, m = L.m;
   finishShootout(g);
-  const r = m.result(); r.ev = m.ev; if (L.pen) r.pen = L.pen;
+  const r = m.result(); r.ev = m.ev; r.an = analysis(m); if (L.pen) r.pen = L.pen;
   clearInterval(L.timer); g.live = null;
   A.finishWeek(runSlot(g.W, r));
 };

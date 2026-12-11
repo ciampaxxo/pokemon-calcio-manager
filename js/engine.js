@@ -18,6 +18,19 @@ export const DIALS = {
   line: ['Bassa', 'Media', 'Alta'],
   press: ['Basso', 'Medio', 'Alto']
 };
+// sessioni di preparazione della partita: un piccolo vantaggio nella fase allenata
+export const PREP = {
+  pos: { n: 'Possesso', d: 'Costruzione e passaggi: impostazione e centrocampo un po’ più efficaci.' },
+  def: { n: 'Non possesso', d: 'Pressione e marcature: centrocampo e difesa un po’ più solidi.' },
+  set: { n: 'Palle inattive', d: 'Rigori, punizioni e calci d’angolo: più precisione.' }
+};
+// indicazioni dalla panchina durante la diretta: la squadra può reagire bene o male
+export const SHOUTS = {
+  inc: { n: 'Incoraggia', d: 'Fiducia a tutti: funziona meglio quando si è sotto.' },
+  dem: { n: 'Pretendi di più', d: 'Più spinta in attacco; con il morale basso può innervosire.' },
+  calm: { n: 'Mantieni la calma', d: 'Più ordine dietro, meno spinta: utile quando si è avanti.' },
+  conc: { n: 'Concentrazione', d: 'Attenzione in difesa negli ultimi minuti.' }
+};
 // caratteristiche speciali ricavate dagli attributi
 export const TRAITS = {
   cecchino: { n: 'Cecchino', d: 'Tiro 85+', ok: a => a.TIR >= 85, ctx: 'shot', m: 1.08 },
@@ -60,7 +73,9 @@ function makeSide(W, t, k, weather) {
   const on = [];
   t.xi.forEach((id, i) => { if (id != null && W.players[id]) on.push(mkOn(W, W.players[id], slots[i][0], slots[i][1], slots[i][2], weather)); });
   const bench = (t.bench || []).filter(id => W.players[id] && !W.players[id].inj && !W.players[id].ban).slice(0, 9);
-  return { k, team: t, tac: { style: 'equilibrato', tempo: 1, line: 1, press: 1, ...t.tac }, on, bench, subs: 5, used: new Set(on.map(x => x.id)), off: [] };
+  // preparazione della partita: fino a 3 sessioni (possesso, non possesso, palle inattive)
+  const prep = (t.prep || []).filter(x => PREP[x]).slice(0, 3);
+  return { k, team: t, tac: { style: 'equilibrato', tempo: 1, line: 1, press: 1, ...t.tac }, on, bench, subs: 5, used: new Set(on.map(x => x.id)), off: [], prep: new Set(prep), shout: null };
 }
 
 export class Match {
@@ -81,7 +96,7 @@ export class Match {
     this.say(-1, 'ko', `Calcio d'inizio! ${home.n} contro ${away.n}. Meteo: ${WEATHER[this.weather].n}.`);
   }
   say(side, k, txt, extra) {
-    if (this.log || ['goal', 'red', 'inj', 'sub', 'pen', 'yc', 'ft', 'ht', 'ko'].includes(k))
+    if (this.log || ['goal', 'red', 'inj', 'sub', 'pen', 'yc', 'ft', 'ht', 'ko', 'shout'].includes(k))
       this.ev.push({ m: Math.min(this.min, 90) + (this.min > 90 ? '+' + (this.min - 90) : ''), mm: this.min, s: side, k, txt, ...extra });
   }
   // attributo effettivo: ruolo, condizione, meteo, morale, caratteristiche speciali
@@ -107,6 +122,10 @@ export class Match {
       s.midD = avg(C, x => this.ea(x, 'DIF', 'tack') * .5 + this.ea(x, 'RES', 'mid') * .3 + this.ea(x, 'FIS') * .2) * short(C, 'C') * st.mid * s.cover * home;
       s.attM = st.att * (1 + .03 * (s.tac.tempo - 1)) * home;
       s.defM = st.def * (1 - .04 * (s.tac.line - 1)) * s.cover;
+      if (s.prep.has('pos')) { s.build *= 1.03; s.midA *= 1.03; }
+      if (s.prep.has('def')) { s.midD *= 1.03; s.defM *= 1.025; }
+      const sh = s.shout && this.min < s.shout.until ? s.shout : null;
+      if (sh) { s.attM *= sh.att; s.defM *= sh.def; s.midA *= sh.mid; }
       s.lineHigh = s.tac.line - 1;
     }
   }
@@ -126,6 +145,7 @@ export class Match {
   n(x) { return pname(this.W, x.id); }
 
   step() {
+    for (const q of this.s) if (q.shout && this.min === q.shout.until) this.calc();
     if (this.done) return;
     this.min++;
     if (this.min === this.half + 1 && !this.htDone) { this.htDone = true; this.say(-1, 'ht', `Fine primo tempo: ${this.g[0]}-${this.g[1]}.`); this.ai(0, true); this.ai(1, true); this.tr('ko', this.ball, null, null, { z: 1, ht: 1 }); }
@@ -199,7 +219,7 @@ export class Match {
     if (rnd() < acc) {
       this.st.sot[k]++;
       const gv = this.ea(gk, 'PAR', 'gk') * O.defM;
-      const conv = clamp((CFG.conv * (1 + .08 * O.lineHigh) / O.cover) + (sv - gv) / 150, .08, .7) * typeMul(sh.ty[0], gk.ty);
+      const conv = clamp((CFG.conv * (1 + .08 * O.lineHigh) / O.cover) + (sv - gv) / 150, .08, .7) * typeMul(sh.ty[0], gk.ty) * (how === 'cor' && S.prep.has('set') ? 1.12 : 1);
       if (rnd() < conv) { this.tr('shot', k, sh, gk, { z: 3, r: 'goal', how }); return this.goal(S, O, sh, as, how); }
       this.tr('shot', k, sh, gk, { z: 3, r: 'save', how });
       this.rate(gk, .3); this.rate(sh, .05);
@@ -244,7 +264,7 @@ export class Match {
       if (!tk || !gk) return;
       this.st.sh[S.k]++;
       this.say(S.k, 'pen', `Rigore per ${S.team.n}! Sul dischetto ${this.n(tk)}.`);
-      if (rnd() < clamp(.74 + (tk.a.TIR - gk.a.PAR) / 300, .55, .9)) { this.st.sot[S.k]++; this.tr('shot', S.k, tk, gk, { z: 3, r: 'goal', how: 'pen' }); return this.goal(S, D, tk, null, 'pen'); }
+      if (rnd() < clamp(.74 + (tk.a.TIR - gk.a.PAR) / 300 + (S.prep.has('set') ? .04 : 0), .55, .92)) { this.st.sot[S.k]++; this.tr('shot', S.k, tk, gk, { z: 3, r: 'goal', how: 'pen' }); return this.goal(S, D, tk, null, 'pen'); }
       this.tr('shot', S.k, tk, gk, { z: 3, r: 'save', how: 'pen' }); this.after(S.k, gk, 'save');
       this.rate(gk, .6); this.rate(tk, -.4);
       this.say(S.k, 'pen', `${this.n(gk)} para il rigore di ${this.n(tk)}!`);
@@ -254,7 +274,7 @@ export class Match {
       const tk = S.on.find(x => x.id === S.tac.fk) || this.pickShooter(S), gk = this.gkOf(D);
       if (!tk || !gk) return;
       this.st.sh[S.k]++;
-      if (rnd() < clamp(.07 * this.ea(tk, 'TIR', 'shot') / Math.max(30, gk.a.PAR) * 1.2, .02, .15)) { this.st.sot[S.k]++; this.tr('shot', S.k, tk, gk, { z: 2, r: 'goal', how: 'fk' }); return this.goal(S, D, tk, null, 'fk'); }
+      if (rnd() < clamp(.07 * this.ea(tk, 'TIR', 'shot') / Math.max(30, gk.a.PAR) * 1.2 * (S.prep.has('set') ? 1.2 : 1), .02, .17)) { this.st.sot[S.k]++; this.tr('shot', S.k, tk, gk, { z: 2, r: 'goal', how: 'fk' }); return this.goal(S, D, tk, null, 'fk'); }
       this.tr('shot', S.k, tk, gk, { z: 2, r: 'miss', how: 'fk' }); this.after(S.k, gk, 'miss');
       if (this.log) this.say(S.k, 'fk', `Punizione di ${this.n(tk)}: palla di poco sopra la traversa.`);
       return this.flip(0);
@@ -271,7 +291,7 @@ export class Match {
     }
     this.st.rc[k]++; this.rate(x, -1.2); if (red) this.tr('card', 1 - k, x, null, { c: 'r' });
     this.cards.push({ id: x.id, c: 'r' });
-    D.on = D.on.filter(y => y !== x); D.off.push(x.id);
+    D.on = D.on.filter(y => y !== x); D.off.push(x.id); (D.offX ||= []).push(x);
     this.say(k, 'red', `Cartellino rosso per ${this.n(x)}! ${D.team.n} in ${D.on.length}.`, { id: x.id });
     this.calc(); this.ai(0, false, true); this.ai(1, false, true);
   }
@@ -292,7 +312,7 @@ export class Match {
     const p = this.W.players[inId];
     const nx = mkOn(this.W, p, outX.role, outX.x, outX.y, this.weather);
     s.on[s.on.indexOf(outX)] = nx;
-    s.bench = s.bench.filter(id => id !== inId); s.subs--; s.used.add(inId); s.off.push(outX.id);
+    s.bench = s.bench.filter(id => id !== inId); s.subs--; s.used.add(inId); s.off.push(outX.id); (s.offX ||= []).push(outX);
     this.rt[inId] = 6.2; this.played[inId] = 0;
     if (this.pendingInjury === outX.id) this.pendingInjury = null;
     this.say(s.k, 'sub', `Cambio per ${s.team.n}: entra ${this.n(nx)}, esce ${this.n(outX)}.`);
@@ -301,7 +321,7 @@ export class Match {
   }
   autoSub(s, outX) {
     const c = s.bench.map(id => this.W.players[id]).filter(p => p && !p.inj);
-    if (!c.length || s.subs <= 0) { if (outX.hurt) { s.on = s.on.filter(y => y !== outX); s.off.push(outX.id); this.calc(); } return; }
+    if (!c.length || s.subs <= 0) { if (outX.hurt) { s.on = s.on.filter(y => y !== outX); s.off.push(outX.id); (s.offX ||= []).push(outX); this.calc(); } return; }
     const best = c.reduce((a, b) => (ovrAt(a, outX.role) >= ovrAt(b, outX.role) ? a : b));
     this.sub(s, outX, best.id);
   }
@@ -343,6 +363,21 @@ export class Match {
     this.say(-1, 'ft', `Triplice fischio: ${this.s[0].team.n} ${this.g[0]} - ${this.g[1]} ${this.s[1].team.n}.`);
   }
   run() { while (!this.done) this.step(); return this; }
+  // indicazione dalla panchina: effetto per 15 minuti, la reazione dipende da risultato e morale
+  shout(k, key) {
+    const s = this.s[k], diff = this.g[k] - this.g[1 - k];
+    if (s.shout && this.min < s.shout.next) return { ok: false, txt: 'La squadra ha appena ricevuto un’indicazione: aspetta qualche minuto.' };
+    const mor = s.on.reduce((a, x) => a + x.p.mor, 0) / Math.max(1, s.on.length);
+    let att = 1, def = 1, mid = 1, good = true, txt;
+    if (key === 'inc') { good = diff <= 0 || Math.random() < .6; if (good) { att = 1.03; mid = 1.03; } txt = good ? 'I giocatori rispondono con fiducia.' : 'La squadra si rilassa troppo: nessun effetto.'; }
+    if (key === 'dem') { good = mor >= 55 ? Math.random() < .8 : Math.random() < .45; if (good) { att = 1.06; mid = 1.02; } else { att = .97; mid = .97; } txt = good ? 'I giocatori alzano il ritmo: più spinta in avanti.' : 'Qualcuno non la prende bene: la squadra si innervosisce.'; }
+    if (key === 'calm') { good = diff >= 0 || Math.random() < .5; if (good) { def = 1.05; att = .97; } txt = good ? 'La squadra si compatta e gioca con ordine.' : 'Sotto nel punteggio, la calma sembra rassegnazione.'; }
+    if (key === 'conc') { good = this.min >= 60 || Math.random() < .6; if (good) def = 1.04; txt = good ? 'Massima attenzione dietro.' : 'Troppo presto: la concentrazione cala in fretta.'; }
+    s.shout = { k: key, until: this.min + 15, next: this.min + 10, att, def, mid };
+    this.calc();
+    this.say(k, 'shout', `${SHOUTS[key].n}: ${txt}`);
+    return { ok: good, txt };
+  }
   result() {
     return {
       h: this.s[0].team.id, a: this.s[1].team.id, hg: this.g[0], ag: this.g[1], goals: this.goals, cards: this.cards, inj: this.inj,
@@ -361,4 +396,31 @@ export function shootout(W, A, B) {
   let i = 5; while (a === b && i < 40) { a += kick(ta[i % ta.length], gk(B)); b += kick(tb[i % tb.length], gk(A)); i++; }
   if (a === b) a++;
   return [a, b];
+}
+
+// ---------- analisi della partita ----------
+// Dalle azioni registrate (trace) si ricavano una mappa di calore per squadra e la rete dei passaggi:
+// la posizione di un'azione unisce la zona del pallone e il posto del giocatore nel modulo.
+const ZDEP = [18, 40, 62, 84];
+export function analysis(m) {
+  const pos = {}, side = {};
+  for (const s of m.s) for (const x of [...s.on, ...(s.offX || [])]) { pos[x.id] = [x.x, x.y]; side[x.id] = s.k; }
+  const heat = [new Array(24).fill(0), new Array(24).fill(0)], pl = [{}, {}], pass = [{}, {}];
+  const at = (id, k, z) => { const p = pos[id]; if (!p) return null; const own = side[id] === k; const d = own ? ZDEP[z ?? 1] : 100 - ZDEP[z ?? 1]; return [p[0], Math.max(2, Math.min(98, p[1] * .45 + d * .55))]; };
+  for (const e of m.trace) {
+    for (const id of [e.a, e.b]) {
+      if (id == null || side[id] == null) continue;
+      if (id === e.b && e.t !== 'pass') continue;
+      const q = at(id, e.k, e.z); if (!q) continue;
+      const k = side[id], c = Math.min(5, Math.floor(q[1] / 100 * 6)) * 4 + Math.min(3, Math.floor(q[0] / 100 * 4));
+      heat[k][c]++;
+      const r = pl[k][id] ||= [0, 0, 0]; r[0] += q[0]; r[1] += q[1]; r[2]++;
+    }
+    if (e.t === 'pass' && e.a != null && e.b != null && side[e.a] === side[e.b] && e.a !== e.b) { const k = side[e.a], key = e.a < e.b ? e.a + '-' + e.b : e.b + '-' + e.a; pass[k][key] = (pass[k][key] || 0) + 1; }
+  }
+  return [0, 1].map(k => ({
+    heat: heat[k],
+    pl: Object.fromEntries(Object.entries(pl[k]).map(([id, r]) => [id, [Math.round(r[0] / r[2]), Math.round(r[1] / r[2]), r[2]]])),
+    pass: Object.entries(pass[k]).map(([key, n]) => [...key.split('-').map(Number), n]).sort((a, b) => b[2] - a[2]).slice(0, 18)
+  }));
 }

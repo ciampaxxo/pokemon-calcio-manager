@@ -130,7 +130,7 @@ export function openPlayer(id, note = '') {
     const inXi = u.xi.includes(p.id);
     actions = `<div class="card"><h3>Gestione</h3><div class="grid" style="gap:10px">
       ${p.yt ? `<div class="row"><button class="btn pri" data-act="promote" data-id="${p.id}">Promuovi in prima squadra</button><span class="mut">Contratto da ${money(wageAsk(Wd, p, u))}/anno</span></div>` : `
-      <div class="row">${p.pre != null ? `<span class="bad">Ha firmato un pre-contratto con ${esc(Wd.teams[p.pre].n)}: a fine stagione se ne va.</span>` : `<button class="btn" data-act="renewTalk" data-id="${p.id}">${A.dealOf && A.dealOf(p.id)?.side === 'renew' ? 'Riprendi il rinnovo' : 'Tratta il rinnovo'}</button><span class="mut">Contratto: ${p.con.y === 1 ? 'scade a fine stagione' : `ancora ${p.con.y} stagioni`}${p.con.y <= 1 ? '' : ''}${p.rc ? ` · clausola ${money(p.rc)}` : ''}</span>`}</div>
+      <div class="row">${p.pre != null ? `<span class="bad">Ha firmato un pre-contratto con ${esc(Wd.teams[p.pre].n)}: a fine stagione se ne va.</span>` : `<button class="btn ghost" data-act="similar" data-id="${p.id}">Trova giocatori simili</button><button class="btn" data-act="renewTalk" data-id="${p.id}">${A.dealOf && A.dealOf(p.id)?.side === 'renew' ? 'Riprendi il rinnovo' : 'Tratta il rinnovo'}</button><span class="mut">Contratto: ${p.con.y === 1 ? 'scade a fine stagione' : `ancora ${p.con.y} stagioni`}${p.con.y <= 1 ? '' : ''}${p.rc ? ` · clausola ${money(p.rc)}` : ''}</span>`}</div>
       ${A.dealOf && A.dealOf(p.id)?.side === 'out' ? `<div class="row"><span class="acc">C'è un'offerta di ${esc(Wd.teams[A.dealOf(p.id).club].n)} per lui.</span><button class="btn sm pri" data-act="openDeal" data-id="${A.dealOf(p.id).id}">Apri la trattativa</button></div>` : ''}
       ${p.loan ? `<p class="mut" style="margin:0">In prestito da ${esc(Wd.teams[p.loan.from].n)} fino a fine stagione: non si può vendere né svincolare.</p>` : `<div class="row">${p.loanList ? '<span>Offerto in prestito: le richieste arriveranno nella posta.</span><button class="btn sm" data-act="loanList" data-id="' + p.id + '">Ritira l’offerta</button>' : `<button class="btn sm" data-act="loanList" data-id="${p.id}">Offri in prestito</button><span class="mut">Un altro club lo farà giocare fino a fine stagione, pagandogli lo stipendio.</span>`}</div>`}
       ${p.loan ? '' : `<div class="row">${p.list ? `<span>In vendita a <b>${money(p.list)}</b></span><button class="btn sm" data-act="unlist" data-id="${p.id}">Togli dal mercato</button>` : `${mIn('lp', 'Prezzo richiesto', value(p) * 1.2)}<button class="btn" data-act="list" data-id="${p.id}" style="align-self:end">Metti in vendita</button>`}</div>`}`}
@@ -141,7 +141,7 @@ export function openPlayer(id, note = '') {
     const neg = G().neg && G().neg.id === p.id ? G().neg : null;
     const dl = A.dealOf ? A.dealOf(p.id) : null;
     actions = `<div class="card"><h3>${p.team >= 0 ? 'Trattativa' : 'Svincolato'}</h3>${!open ? '<p class="mut">La finestra di mercato è chiusa: riapre in precampionato e a metà stagione (giornate 9-11).</p>' :
-      `<div class="row">${dl ? `<span>Trattativa in corso${dl.wait === 'them' ? ': aspetti una risposta' : dl.wait === 'you' ? ': <b class="acc">tocca a te</b>' : ''}.</span><button class="btn pri" data-act="openDeal" data-id="${dl.id}">Apri la trattativa</button>` : `<button class="btn pri" data-act="startDeal" data-id="${p.id}">${p.team >= 0 ? `Tratta con ${esc(t.n)}` : 'Proponi un contratto'}</button>`}</div><p class="mut" style="margin:6px 0 0">Valore stimato ${money(value(p))} · budget mercato ${money(Wd.user.tb ?? u.bal)} · cassa ${money(u.bal)}${p.pre != null ? ` · <span class="bad">pre-contratto con ${esc(Wd.teams[p.pre].n)}</span>` : ''}</p>
+      `<div class="row">${dl ? `<span>Trattativa in corso${dl.wait === 'them' ? ': aspetti una risposta' : dl.wait === 'you' ? ': <b class="acc">tocca a te</b>' : ''}.</span><button class="btn pri" data-act="openDeal" data-id="${dl.id}">Apri la trattativa</button>` : `<button class="btn pri" data-act="startDeal" data-id="${p.id}">${p.team >= 0 ? `Tratta con ${esc(t.n)}` : 'Proponi un contratto'}</button>`}<button class="btn ghost" data-act="similar" data-id="${p.id}">Trova giocatori simili</button></div><p class="mut" style="margin:6px 0 0">Valore stimato ${money(value(p))} · budget mercato ${money(Wd.user.tb ?? u.bal)} · cassa ${money(u.bal)}${p.pre != null ? ` · <span class="bad">pre-contratto con ${esc(Wd.teams[p.pre].n)}</span>` : ''}</p>
       ${p.team >= 0 && !p.loan ? `<div class="row" style="margin-top:8px"><button class="btn" data-act="askLoan" data-id="${p.id}">Chiedi in prestito</button><span class="mut">Fino a fine stagione, con un piccolo indennizzo e lo stipendio a tuo carico.</span></div>` : ''}${p.loan ? `<p class="mut">In prestito a ${esc(t.n)} da ${esc(Wd.teams[p.loan.from].n)}.</p>` : ''}`}
       ${neg && neg.txt ? `<p class="acc" id="negtxt">${esc(neg.txt)}</p>` : ''}</div>`;
   }
@@ -355,33 +355,87 @@ A.natTeam = el => {
 };
 
 // ---------- MERCATO ----------
+// filtri del mercato: forbici per valutazione, età, prezzo e stipendio, più ordinamento e pagine
+const MF0 = () => ({ reg: 'Tutte', div: 'Tutte', role: 'Tutti', ty: 'Tutti', rar: 'Tutte', min: 0, max: 99, amin: 15, amax: 45, pmin: 0, pmax: 0, wmax: 0, pot: 0, fa: false, ls: false, mine: false, exp: false, noleg: false, q: '', sort: 'ovr', dir: -1, pg: 0, per: 50, sim: null });
+export const askPrice = (Wd, p, u) => p.team < 0 ? 0 : p.list || sellerMin(Wd, p, u);
+// quanto due giocatori si somigliano: stesso ruolo, attributi vicini, età
+function likeness(a, b) { const A = attrs(a), B = attrs(b); let d = 0; for (const k of ATTR) d += (A[k] - B[k]) ** 2; return Math.sqrt(d / ATTR.length) + (natRole(a) === natRole(b) ? 0 : 12) + Math.abs(a.age - b.age) * .3; }
 SCREENS.mercato = g => {
-  const Wd = g.W, u = userTeam(Wd), f = g.mf || (g.mf = { reg: 'Tutte', role: 'Tutti', max: Math.max(1, Math.round(u.bal)), min: 0, age: 40, fa: false, q: '' });
-  let l = (f.fa ? Wd.fa : Wd.teams.filter(t => t !== u && (f.reg === 'Tutte' || t.reg === f.reg)).flatMap(t => t.pl)).map(id => Wd.players[id]).filter(p => p && p.team !== u.id);
+  const Wd = g.W, u = userTeam(Wd), f = g.mf = { ...MF0(), ...(g.mf || {}) };
+  const budget = Wd.user.tb ?? u.bal, room = Math.max(0, (Wd.user.wb ?? 0) - wageBill(Wd, u));
+  const sim = f.sim != null ? Wd.players[f.sim] : null;
+  let l = (f.fa ? Wd.fa : Wd.teams.filter(t => t !== u && (f.reg === 'Tutte' || t.reg === f.reg) && (f.div === 'Tutte' || t.div === +f.div)).flatMap(t => t.pl)).map(id => Wd.players[id]).filter(p => p && p.team !== u.id && !p.retired);
   if (f.fa && f.reg !== 'Tutte') l = l.filter(p => p.from === f.reg);
   if (f.ls) l = l.filter(p => p.list || p.loanList);
-  if (f.role !== 'Tutti') l = l.filter(p => natRole(p) === f.role);
+  if (f.role !== 'Tutti') l = l.filter(p => natRole(p) === f.role || (f.alt && SPECIES[p.sp].role2 === f.role));
+  if (f.ty !== 'Tutti') l = l.filter(p => SPECIES[p.sp].ty.includes(f.ty));
+  if (f.rar === 'shy') l = l.filter(p => SPECIES[p.sp].shy);
+  else if (f.rar === 'uni') l = l.filter(p => isUnique(p.sp));
+  else if (f.rar === 'rare') l = l.filter(p => isLimited(p.sp) && !isUnique(p.sp));
+  else if (f.rar === 'com') l = l.filter(p => !isLimited(p.sp));
+  if (f.noleg) l = l.filter(p => !SPECIES[p.sp].leg);
+  if (f.exp) l = l.filter(p => p.team < 0 || p.con.y <= 1);
   if (f.q) { const q = f.q.toLowerCase(); l = l.filter(p => SPECIES[p.sp].n.toLowerCase().includes(q)); }
-  l = l.filter(p => p.age <= f.age && value(p) <= f.max && ovr(p) >= f.min);
-  l.sort((a, b) => ovr(b) - ovr(a)); const total = l.length; l = l.slice(0, 120);
+  l = l.filter(p => p.age >= f.amin && p.age <= f.amax && ovr(p) >= f.min && ovr(p) <= f.max && (!f.pot || p.pot >= f.pot));
+  // prezzo richiesto e stipendio solo per chi è rimasto: sono i conti più lenti
+  const price = new Map(l.map(p => [p, askPrice(Wd, p, u)]));
+  if (f.pmin) l = l.filter(p => price.get(p) >= f.pmin);
+  if (f.pmax) l = l.filter(p => price.get(p) <= f.pmax);
+  const wage = new Map();
+  const wOf = p => { if (!wage.has(p)) wage.set(p, wageAsk(Wd, p, u)); return wage.get(p); };
+  if (f.wmax) l = l.filter(p => wOf(p) <= f.wmax);
+  if (f.mine) l = l.filter(p => price.get(p) <= budget && wOf(p) <= room);
+  if (sim) l = l.filter(p => p !== sim);
+  const key = { ovr: p => ovr(p), price: p => price.get(p), age: p => p.age, pot: p => p.pot, wage: p => p.con.w, val: p => value(p), n: p => SPECIES[p.sp].n, sim: p => -likeness(p, sim) };
+  const kf = key[sim && f.sort === 'sim' ? 'sim' : f.sort] || key.ovr, dir = f.dir;
+  const dec = l.map(p => [kf(p), p]).sort((a, b) => (a[0] > b[0] ? 1 : a[0] < b[0] ? -1 : 0) * dir);
+  l = dec.map(x => x[1]);
+  const total = l.length, pages = Math.max(1, Math.ceil(total / f.per)); f.pg = Math.min(f.pg, pages - 1);
+  const shown = l.slice(f.pg * f.per, (f.pg + 1) * f.per);
   const listed = u.pl.map(id => Wd.players[id]).filter(p => p.list);
-  return head('Mercato', `<span class="pill ${windowOpen(Wd) ? 'good' : 'bad'}">${windowOpen(Wd) ? 'Finestra aperta' : 'Finestra chiusa'}</span><span class="pill">Budget mercato <b>${money(Wd.user.tb ?? u.bal)}</b></span><span class="pill">Stipendi ${money(wageBill(Wd, u))} su ${money(Wd.user.wb ?? 0)}</span><span class="pill">Rosa ${u.pl.length}/${SQUAD_MAX}</span>`) +
-    `<div class="card row" style="align-items:flex-end">
+  const num = (k, lab, min, max, step = 1) => `<label class="f">${lab}<input type="number" min="${min}" max="${max}" step="${step}" value="${f[k] || ''}" placeholder="—" data-ch="mf" data-k="${k}"></label>`;
+  const rng = (a, b, lab, min, max, step = 1, ph = ['min', 'max']) => `<label class="f">${lab}<span class="mon"><input type="number" min="${min}" max="${max}" step="${step}" value="${f[a] || ''}" placeholder="${ph[0]}" data-ch="mf" data-k="${a}"><span class="mut" style="align-self:center">–</span><input type="number" min="${min}" max="${max}" step="${step}" value="${f[b] || ''}" placeholder="${ph[1]}" data-ch="mf" data-k="${b}"></span></label>`;
+  const tog = (k, lab) => `<button class="btn sm ${f[k] ? 'pri' : ''}" data-act="mfT" data-k="${k}">${lab}</button>`;
+  const active = ['reg', 'div', 'role', 'ty', 'rar'].filter(k => f[k] !== MF0()[k]).length + ['min', 'pmin', 'pmax', 'wmax', 'pot', 'fa', 'ls', 'mine', 'exp', 'noleg', 'q'].filter(k => f[k]).length + (f.max < 99) + (f.amin > 15) + (f.amax < 45);
+  const th = (k, lab, c = '') => `<th class="${c}" data-act="mfS" data-k="${k}" style="cursor:pointer">${lab}${f.sort === k ? (f.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
+  const pager = pages > 1 ? `<div class="row" style="justify-content:center;gap:6px"><button class="btn sm" data-act="mfP" data-v="0" ${f.pg ? '' : 'disabled'}>«</button><button class="btn sm" data-act="mfP" data-v="${f.pg - 1}" ${f.pg ? '' : 'disabled'}>‹</button><span class="mut">Pagina ${f.pg + 1} di ${pages}</span><button class="btn sm" data-act="mfP" data-v="${f.pg + 1}" ${f.pg < pages - 1 ? '' : 'disabled'}>›</button><button class="btn sm" data-act="mfP" data-v="${pages - 1}" ${f.pg < pages - 1 ? '' : 'disabled'}>»</button></div>` : '';
+  return head('Mercato', `<span class="pill ${windowOpen(Wd) ? 'good' : 'bad'}">${windowOpen(Wd) ? 'Finestra aperta' : 'Finestra chiusa'}</span><span class="pill">Budget mercato <b>${money(budget)}</b></span><span class="pill">Stipendi ${money(wageBill(Wd, u))} su ${money(Wd.user.wb ?? 0)}</span><span class="pill">Rosa ${u.pl.length}/${SQUAD_MAX}</span>`) +
+    (sim ? `<div class="card row sp"><span>Giocatori simili a <b>${esc(pName(sim))}</b> (${ROLE_NAME[natRole(sim)]}, ${sim.age} anni, valutazione ${ovr(sim)}): ordinati per somiglianza di attributi, ruolo ed età.</span><button class="btn sm" data-act="mfSimOff">Torna alla ricerca normale</button></div>` : '') +
+    `<details class="card mfil" ${(g.mfOpen ?? (typeof innerWidth === 'undefined' || innerWidth > 700)) ? 'open' : ''}><summary data-act="mfOpen"><b>Filtri</b>${active ? ` <span class="pill">${active} attivi</span>` : ''}</summary>
+      <div class="mgrid">
       <label class="f">Cerca<input type="text" value="${esc(f.q)}" data-ch="mfq" placeholder="Nome del Pokémon"></label>
-      <label class="f">Regione${sel('mf', [['Tutte', 'Tutte'], ...REGIONS.map(r => [r, r + ` (osservatori ${Math.round(Wd.user.kn[r])}%)`])], f.reg, 'data-k="reg"')}</label>
+      <label class="f">Regione${sel('mf', [['Tutte', 'Tutte'], ...REGIONS.map(r => [r, r + ` (osservatori ${Math.round(Wd.user.kn[r] ?? 15)}%)`])], f.reg, 'data-k="reg"')}</label>
+      <label class="f">Divisione del club${sel('mf', [['Tutte', 'Tutte'], ...DIV_NAME.slice(0, DIVS).map((n, i) => [i, n])], f.div, 'data-k="div"')}</label>
       <label class="f">Ruolo${sel('mf', [['Tutti', 'Tutti'], ...ROLES.map(r => [r, ROLE_NAME[r]])], f.role, 'data-k="role"')}</label>
-      <label class="f">Valore max (M)<input type="number" min="0" value="${f.max}" data-ch="mf" data-k="max"></label>
-      <label class="f">Valutazione min<input type="number" min="0" max="99" value="${f.min}" data-ch="mf" data-k="min"></label>
-      <label class="f">Età max<input type="number" min="15" max="45" value="${f.age}" data-ch="mf" data-k="age"></label>
-      <button class="btn ${f.fa ? 'pri' : ''}" data-act="mfa">Solo svincolati</button><button class="btn ${f.ls ? 'pri' : ''}" data-act="mfl">Solo in vendita</button><button class="btn ghost" data-act="nav" data-v="trasferimenti">Centro trasferimenti</button></div>
-    <p class="mut" style="margin:0">${total} giocatori trovati${total > 120 ? ', mostro i primi 120' : ''}. Nelle regioni poco osservate la valutazione è una forbice: manda l'osservatore dalla schermata Staff.</p>
-    <div class="tw" style="max-height:640px"><table><thead><tr><th>Pokémon</th><th>Club</th><th>Ruolo</th><th class="r">Età</th><th class="c">Val</th><th>Pot</th><th class="r">Valore</th><th class="r">Stip.</th></tr></thead><tbody>${l.map(p => `<tr class="click" data-act="player" data-id="${p.id}"><td><span class="pn">${sprite(p.sp)}<b>${esc(pName(p))}</b></span></td><td>${p.team >= 0 ? esc(tName(Wd, p.team)) : '<span class="mut">Svincolato</span>'}</td><td>${roleTag(natRole(p))}</td><td class="r">${p.age}</td><td class="c">${ovrShown(Wd, p)}</td><td>${potShown(Wd, p)}</td><td class="r">${know(Wd, p) >= 40 ? money(value(p)) : '?'}</td><td class="r">${money(p.con.w)}</td></tr>`).join('')}</tbody></table></div>
+      <label class="f">Tipo${sel('mf', [['Tutti', 'Tutti'], ...TYPES.map(t => [t, t])], f.ty, 'data-k="ty"')}</label>
+      <label class="f">Rarità${sel('mf', [['Tutte', 'Tutte'], ['uni', 'Unici'], ['shy', 'Solo shiny'], ['rare', 'Rari (2-3 esemplari)'], ['com', 'Comuni']], f.rar, 'data-k="rar"')}</label>
+      ${rng('min', 'max', 'Valutazione', 0, 99)}
+      ${rng('amin', 'amax', 'Età', 15, 45)}
+      ${rng('pmin', 'pmax', 'Prezzo richiesto (M ₽)', 0, 999, .01)}
+      ${num('wmax', 'Stipendio max (M ₽ l’anno)', 0, 99, .01)}
+      <label class="f">Potenziale min${sel('mf', [[0, 'Qualsiasi'], [5, '★★ e oltre'], [7, '★★★ e oltre'], [10, '★★★★ e oltre'], [12, '★★★★★']], f.pot, 'data-k="pot"')}</label>
+      <label class="f">Per pagina${sel('mf', [[25, 25], [50, 50], [100, 100], [200, 200]], f.per, 'data-k="per"')}</label>
+      </div>
+      <div class="row" style="margin-top:8px">${tog('mine', 'Alla mia portata')}${tog('fa', 'Solo svincolati')}${tog('ls', 'Solo in vendita')}${tog('exp', 'Contratto in scadenza')}${tog('noleg', 'Niente leggendari')}${f.role !== 'Tutti' ? tog('alt', 'Anche come ruolo alternativo') : ''}<button class="btn sm ghost" data-act="mfReset">Azzera filtri</button><button class="btn sm ghost" data-act="nav" data-v="trasferimenti">Centro trasferimenti</button></div>
+    </details>
+    <p class="mut" style="margin:0">${total} giocatori trovati${total ? `, mostro ${f.pg * f.per + 1}-${Math.min(total, (f.pg + 1) * f.per)}` : ''}. «Prezzo» è quanto chiede il club oggi, 0 per gli svincolati; «Alla mia portata» tiene conto del budget mercato e del margine stipendi. Nelle regioni poco osservate la valutazione è una forbice.</p>
+    ${pager}
+    <div class="tw" style="max-height:640px"><table><thead><tr>${th('n', 'Pokémon')}<th>Club</th><th>Ruolo</th>${th('age', 'Età', 'r')}${th('ovr', 'Val', 'c')}${th('pot', 'Pot')}${th('price', 'Prezzo', 'r')}${th('wage', 'Stip.', 'r')}${sim ? th('sim', 'Somiglianza', 'r') : ''}</tr></thead><tbody>${shown.map(p => `<tr class="click" data-act="player" data-id="${p.id}"><td><span class="pn">${sprite(p.sp)}<b>${esc(pName(p))}</b></span></td><td>${p.team >= 0 ? esc(tName(Wd, p.team)) : '<span class="mut">Svincolato</span>'}</td><td>${roleTag(natRole(p))}</td><td class="r">${p.age}</td><td class="c">${ovrShown(Wd, p)}</td><td>${potShown(Wd, p)}</td><td class="r ${price.get(p) > budget ? 'bad' : ''}">${p.team < 0 ? '<span class="mut">gratis</span>' : money(price.get(p))}</td><td class="r">${money(p.con.w)}</td>${sim ? `<td class="r">${Math.max(0, Math.round(100 - likeness(p, sim) * 3))}%</td>` : ''}</tr>`).join('')}</tbody></table></div>
+    ${pager}
     <div class="card"><h3>I tuoi giocatori in vendita</h3>${listed.length ? listed.map(p => `<span class="pill" data-act="player" data-id="${p.id}" style="cursor:pointer">${esc(pName(p))} · ${money(p.list)}</span>`).join(' ') : '<p class="mut" style="margin:0">Nessuno. Metti in vendita un giocatore dalla sua scheda: le offerte arriveranno nella posta.</p>'}</div>`;
 };
-A.mf = el => { const f = G().mf; const k = el.dataset.k; f[k] = ['max', 'min', 'age'].includes(k) ? +el.value : el.value; rerender(); };
-A.mfq = el => { G().mf.q = el.value.trim(); rerender(); };
-A.mfa = () => { G().mf.fa = !G().mf.fa; rerender(); };
-A.mfl = () => { G().mf.ls = !G().mf.ls; rerender(); };
+A.mf = el => { const f = G().mf; G().mfOpen = true; const k = el.dataset.k; f[k] = ['reg', 'role', 'ty', 'rar', 'div'].includes(k) ? el.value : (el.value === '' ? 0 : +el.value); if (k === 'max' && !el.value) f.max = 99; if (k === 'amax' && !el.value) f.amax = 45; if (k === 'amin' && !el.value) f.amin = 15; f.pg = 0; rerender(); };
+A.mfq = el => { G().mfOpen = true; G().mf.q = el.value.trim(); G().mf.pg = 0; rerender(); };
+A.mfT = el => { G().mfOpen = true; const f = G().mf, k = el.dataset.k; f[k] = !f[k]; f.pg = 0; rerender(); };
+A.mfa = () => A.mfT({ dataset: { k: 'fa' } });
+A.mfl = () => A.mfT({ dataset: { k: 'ls' } });
+A.mfS = el => { const f = G().mf, k = el.dataset.k; if (f.sort === k) f.dir = -f.dir; else { f.sort = k; f.dir = ['n', 'age', 'price', 'wage'].includes(k) ? 1 : -1; } f.pg = 0; rerender(); };
+A.mfP = el => { G().mf.pg = Math.max(0, +el.dataset.v); rerender(); document.querySelector('.main')?.scrollTo?.(0, 0); };
+A.mfReset = () => { G().mf = MF0(); rerender(); };
+A.mfOpen = el => { const d = el.closest('details'); setTimeout(() => { G().mfOpen = d.open; }, 0); };
+A.mfSimOff = () => { const f = G().mf; f.sim = null; if (f.sort === 'sim') { f.sort = 'ovr'; f.dir = -1; } rerender(); };
+// «Trova giocatori simili a…»: stesso ruolo, valutazione vicina, ordinati per somiglianza
+A.similar = el => { const Wd = W(), p = Wd.players[+el.dataset.id]; const o = ovr(p); G().mf = { ...MF0(), role: natRole(p), min: Math.max(0, o - 8), max: Math.min(99, o + 8), sim: p.id, sort: 'sim', dir: -1 }; A.nav({ dataset: { v: 'mercato' } }); };
 
 // ---------- CENTRO TRASFERIMENTI ----------
 const TXK = { t: 'Trasferimento', f: 'Svincolato', l: 'Prestito', r: 'Fine prestito', x: 'Svincolato dal club' };
@@ -583,7 +637,9 @@ SCREENS.fine = g => {
 // ---------- IMPOSTAZIONI ----------
 SCREENS.impostazioni = g => head('Impostazioni') + `<div class="grid g2"><div class="card" style="display:grid;gap:10px"><h3>Salvataggio</h3><p class="mut" style="margin:0">La carriera si salva da sola a ogni settimana in questo browser. Per spostarla altrove copia il salvataggio e incollalo in un file .json, poi importalo dalla schermata iniziale.</p>
   <div class="row"><button class="btn pri" data-act="save">Salva ora</button><button class="btn" data-act="copySave">Copia salvataggio</button><button class="btn ghost" data-act="toTitle">Menu principale</button></div></div>
-  <div class="card"><h3>Partita in diretta</h3><label class="f">Velocità predefinita${sel('liveSpeed', [[600, 'Lenta'], [250, 'Normale'], [90, 'Veloce'], [25, 'Velocissima']], g.speed || 250)}</label></div></div>
+  <div class="card" style="display:grid;gap:10px"><h3>Partita in diretta</h3><label class="f">Velocità predefinita${sel('liveSpeed', [[600, 'Lenta'], [250, 'Normale'], [90, 'Veloce'], [25, 'Velocissima']], g.speed || 250)}</label>
+  <label class="f">Velocità dei sorteggi di coppa${sel('drawSpeed', [[1200, 'Lenta'], [550, 'Normale'], [180, 'Veloce'], [0, 'Istantanea']], g.drawSpeed ?? 550)}</label></div></div>
   <div class="card"><h3>Note di aggiornamento</h3><div class="pnotes">${notesHTML()}</div></div>`;
 A.copySave = async () => { try { await navigator.clipboard.writeText(pack(W())); toast('Salvataggio copiato negli appunti'); } catch { toast('Il browser non permette di copiare'); } };
 A.liveSpeed = el => { G().speed = +el.value; };
+A.drawSpeed = el => { G().drawSpeed = +el.value; };

@@ -2,8 +2,20 @@
 import { esc, modal } from './ui.js';
 
 export const PATCH_NOTES = [
+  { v: '1.1', d: '11 dicembre 2026', t: 'Mercato con filtri e novità in stile FM27', l: [
+    'Mercato: tutti i giocatori, a pagine da 25 a 200, ordinabili per valutazione, prezzo, età, potenziale e stipendio.',
+    'Nuovi filtri: forbice di valutazione, età e prezzo richiesto, stipendio massimo, divisione del club, tipo, rarità (unici, shiny, rari, comuni), potenziale, contratto in scadenza, niente leggendari e «Alla mia portata» (budget e margine stipendi).',
+    'Si vede il prezzo che chiede oggi il club, non solo il valore.',
+    '«Trova giocatori simili»: dalla scheda di un giocatore, alternative con ruolo, attributi ed età vicini.',
+    'Consigli dello staff nelle trattative: l’osservatore stima quanto chiede il club o fin dove può arrivare chi compra; l’allenatore in seconda dice quanto chiederebbe il giocatore accogliendo le sue richieste.',
+    'Preparazione della partita: fino a 3 sessioni (possesso, non possesso, palle inattive) prima di ogni gara.',
+    'Indicazioni dalla panchina durante la diretta (Incoraggia, Pretendi di più, Mantieni la calma, Concentrazione): la squadra può reagire bene o male.',
+    'Analisi del dopo partita: mappe di calore delle due squadre e rete dei passaggi della tua.',
+    'Sorteggi di coppa animati quando coinvolgono la tua squadra, con la velocità che scegli nelle impostazioni.',
+    'Le città dell’Insubria: Belgiro, Vergate, Nebbiate, Valforno, Borgo Gran cima, ValSonda, Borgo Olona, Cerchia, Verde Pista, Borgo Mosto e Mediolanum.'
+  ] },
   { v: '1.0', d: '11 dicembre 2026', t: 'Shiny, Insubria e calendario', l: [
-    'Dieci campionati regionali: ai nove delle regioni dei giochi si aggiunge l’Insubria, con club di Milano, Como, Varese, Lugano e dintorni e Pokémon di tutte le regioni.',
+    'Dieci campionati regionali: ai nove delle regioni dei giochi si aggiunge l’Insubria, con le città di Mediolanum, Belgiro, Vergate, Nebbiate, Valforno e le altre, e Pokémon di tutte le regioni.',
     'Squadre con i nomi italiani delle città e dei luoghi delle regioni (Smeraldopoli, Fiordoropoli, Porto Alghepoli…). Galar, Alola e Paldea tengono i nomi originali.',
     'Versioni shiny: ogni Pokémon ha la sua, in un solo esemplare al mondo e un po’ più forte (circa 4 punti di valutazione). Ha i suoi sprite e un bordo dorato.',
     'Nuove copie: le forme con BST da 400 a 499 esistono in 3 esemplari, quelle da 500 in su in 2. Leggendari, ultra creature e forme paradosso restano unici. Le forme più deboli hanno le copie che servono a riempire le rose.',

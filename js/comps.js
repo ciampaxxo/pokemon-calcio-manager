@@ -133,10 +133,12 @@ export function setupComps(W, q) {
     order.sort((a, b) => W.teams[a].div - W.teams[b].div || rk.get(a) - rk.get(b));
     const byes = order.slice(0, CUP_BYES), prelim = order.slice(CUP_BYES);
     W.comps[cupId(reg)] = { id: cupId(reg), t: 'K', n: `Coppa di ${reg}`, reg, teams: order, byes, rounds: [{ n: CUP_ROUNDS[0], ties: cupDraw(W, prelim) }], names: CUP_ROUNDS };
+    noteDraw(W, W.comps[cupId(reg)], W.comps[cupId(reg)].rounds[0]);
   }
   for (const [id, list] of [[CL, q.cl], [EL, q.el]]) {
     const groups = drawGroups(W, list, EURO_GROUPS, 4);
     W.comps[id] = { id, t: 'G', n: COMP_NAME[id], teams: list.slice(), groups: groups.map(g => ({ teams: g, rounds: roundRobin(g), res: [], tab: Object.fromEntries(g.map(i => [i, emptyRow()])) })), ko: [], names: ['Quarti', 'Semifinali', 'Finale'] };
+    noteDraw(W, W.comps[id], null, groups);
   }
   W.comps[TC] = null; // si crea all'inizio della Coppa dei Tipi, con le convocazioni del momento
 }
@@ -243,6 +245,13 @@ export function needsShootout(W, fx, r) {
   return t.l1[0] + r.ag === t.l1[1] + r.hg;
 }
 
+// i sorteggi che coinvolgono la squadra dell'utente si mostrano uno alla volta (js/draw.js)
+export function noteDraw(W, c, round, groups) {
+  const me = W.user && W.user.team; if (me == null) return;
+  const ids = groups ? groups.flat() : round.ties.flatMap(t => [t.a, t.b]);
+  if (!ids.includes(me) && !(c.byes && c.byes.includes(me) && c.rounds.length === 1)) return;
+  (W.drawQ ||= []).push(groups ? { c: c.id, n: 'Fase a gironi', groups: groups.map(g => g.slice()) } : { c: c.id, n: round.n, ties: round.ties.map(t => [t.a, t.b]) });
+}
 // sorteggi dopo uno slot
 export function afterSlot(W, slot) {
   const k = slot[0], n = +slot.slice(1);
@@ -252,6 +261,7 @@ export function afterSlot(W, slot) {
       const R = c.rounds[n - 1]; if (!R || n >= CUP_ROUNDS.length) continue;
       const win = R.ties.map(t => t.w).concat(n === 1 ? c.byes || [] : []);
       c.rounds.push({ n: c.names[n], ties: cupDraw(W, win) });
+      noteDraw(W, c, c.rounds.at(-1));
     }
   }
   if (k === 'E') {
@@ -267,9 +277,11 @@ export function afterSlot(W, slot) {
           return { a: b, b: a }; // la prima del girone gioca il ritorno in casa
         });
         c.ko.push({ n: 'Quarti', legs: 2, ties });
+        noteDraw(W, c, c.ko.at(-1));
       } else if (n === 8 || n === 10) {
         const ri = (n - 8) / 2, win = shuffle(c.ko[ri].ties.map(t => t.w));
         c.ko.push({ n: c.names[ri + 1], legs: n === 10 ? 1 : 2, ties: pairs(win) });
+        noteDraw(W, c, c.ko.at(-1));
       }
     }
   }

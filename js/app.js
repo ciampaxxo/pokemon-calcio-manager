@@ -1,7 +1,7 @@
 // Avvio, navigazione, nuova carriera, avanzamento delle settimane.
 import { initSpecies, SPECIES, REGIONS, spriteURL, HOME, homeOf } from './data.js';
 import { seed, rnd } from './rng.js';
-import { makeWorld, teamOvr, DIV_NAME, DIVS, CITIES, COLORS, PATTERNS, weakestLast, foundClub } from './world.js';
+import { makeWorld, teamOvr, DIV_NAME, DIVS, CITIES, COLORS, PATTERNS, weakestLast, foundClub, shortOf } from './world.js';
 import { team, slotLabel, windowOpen, leagueId, sortTable, todayText } from './comps.js';
 import { startCareer, prepareSlot, runSlot, newSeason, userTeam, slotCode } from './season.js';
 import * as store from './store.js';
@@ -11,6 +11,9 @@ import './dealui.js';
 import { showNotes, VERSION, PATCH_NOTES } from './patchnotes.js';
 import { advance, DAYS, MATCH_DAY, waitingYou } from './deals.js';
 import { liveView, startLive } from './live.js';
+import { PREP } from './engine.js';
+import { analysisView } from './analysis.js';
+import { drawView, drawPending } from './draw.js';
 import { draftView } from './draftui.js';
 
 export const G = { W: null, view: 'home', arg: null, slot: null, scr: 'title', draft: null, live: null, wiz: null };
@@ -151,7 +154,7 @@ function mascotsOf(reg) {
 }
 function newFounder(reg) {
   const city = citiesOf(reg)[0], pal = PALETTE;
-  return { n: `${city} FC`, sh: city.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase(), city, sn: `Stadio di ${city}`, c1: pal[0], c2: '#ffffff', kit: 0, fy: new Date().getFullYear(), cr: { s: 0, p: 1, y: 'star', m: mascotsOf(reg)[0], yr: 1 } };
+  return { n: `${city} FC`, sh: shortOf(city), city, sn: `Stadio di ${city}`, c1: pal[0], c2: '#ffffff', kit: 0, fy: new Date().getFullYear(), cr: { s: 0, p: 1, y: 'star', m: mascotsOf(reg)[0], yr: 1 } };
 }
 const modeSwitch = z => `<div class="row" style="margin:6px 0 12px"><button class="btn sm ${z.mode === 'pick' ? 'pri' : ''}" data-act="wizMode" data-m="pick">Allena un club esistente</button><button class="btn sm ${z.mode === 'found' ? 'pri' : ''}" data-act="wizMode" data-m="found">Fonda un nuovo club</button></div>`;
 function founderError(W, z) {
@@ -224,7 +227,7 @@ A.fzCity = el => {
   const f = G.wiz.f, oc = f.city, c = el.value;
   if (f.n.includes(oc)) f.n = f.n.replace(oc, c);
   if (f.sn.includes(oc)) f.sn = f.sn.replace(oc, c);
-  if (f.sh === oc.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase()) f.sh = c.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase();
+  if (f.sh === shortOf(oc)) f.sh = shortOf(c);
   f.city = c; render();
 };
 
@@ -306,11 +309,17 @@ function preMatch(P) {
     <div class="board"><div class="tm">${crest(H, 40)}${boardName(H)}</div><div class="sc mut" style="font-size:28px">VS</div><div class="tm r">${boardName(Aw)}${crest(Aw, 40)}</div></div>
     <div class="row sp"><span>Forza: <b class="num">${teamOvr(W, H)}</b> contro <b class="num">${teamOvr(W, Aw)}</b></span><span class="mut">Meteo: ${esc(f.weather)}${f.neutral ? ' · campo neutro' : ''}</span></div>
     <p class="mut" style="margin:0">${esc(opp.n)} gioca con il ${esc(opp.tac.f)} (${esc(opp.tac.style || 'equilibrato')}).${out.length ? ` Indisponibili da noi: ${out.map(p => esc(SPECIES[p.sp].n)).join(', ')}.` : ''}</p>
+    <div class="card" style="display:grid;gap:6px"><b>Preparazione della partita</b><small class="mut">Fino a 3 sessioni prima della gara: ognuna dà un piccolo vantaggio in quella fase e costa un punto di condizione ai titolari.</small>
+      <div class="row" style="gap:6px">${Object.entries(PREP).map(([k, v]) => `<button class="btn sm ${(userTeam(W).prep || []).includes(k) ? 'pri' : ''}" data-act="prepT" data-k="${k}" title="${esc(v.d)}">${esc(v.n)}</button>`).join('')}</div>
+      <small class="mut">${(userTeam(W).prep || []).map(k => esc(PREP[k].d)).join(' ') || 'Nessuna sessione: la squadra arriva più riposata.'}</small></div>
     <div class="row"><button class="btn pri" data-act="playLive">Gioca in diretta</button><button class="btn" data-act="playSim">Simula</button><button class="btn ghost" data-act="preTactics">Rivedi la formazione</button></div>`);
   G._P = P;
 }
-A.playLive = () => { closeModal(); startLive(G, G._P); render(); };
-A.playSim = async () => { if (busy) return; busy = true; try { closeModal(); await finishWeek(runSlot(G.W)); } finally { busy = false; } };
+A.prepT = el => { const u = userTeam(G.W), k = el.dataset.k, l = u.prep || []; u.prep = l.includes(k) ? l.filter(x => x !== k) : [...l, k].slice(-3); preMatch(G._P); };
+// la preparazione costa un punto di condizione per sessione a chi parte titolare
+function prepCost() { const W = G.W, u = userTeam(W), n = (u.prep || []).length; if (!n) return; for (const id of u.xi) { const p = id != null && W.players[id]; if (p) p.fit = Math.max(1, p.fit - n); } }
+A.playLive = () => { closeModal(); prepCost(); startLive(G, G._P); render(); };
+A.playSim = async () => { if (busy) return; busy = true; try { closeModal(); prepCost(); await finishWeek(runSlot(G.W)); } finally { busy = false; } };
 A.preTactics = () => { closeModal(); G.view = 'tattiche'; render(); };
 export function stopLive() { if (G.live && G.live.timer) clearInterval(G.live.timer); G.live = null; }
 A.stopLive = stopLive;
@@ -324,10 +333,14 @@ export async function finishWeek(R) {
   await autosave();
   render();
   if (mine && G.view !== 'fine') resultModal(mine, R);
+  else if (drawPending(W) && G.view !== 'fine') drawView(G);
 }
 A.finishWeek = finishWeek;
+A.showAn = () => { const x = G._an; if (x) modal(analysisView(G.W, x.f, x.r) + `<div class="row"><button class="btn pri" data-act="close">Chiudi</button>${drawPending(G.W) ? '<button class="btn" data-act="showDraw">Sorteggio ▸</button>' : ''}</div>`); };
+A.showDraw = () => drawView(G);
 function resultModal({ f, r }, R) {
   const W = G.W, H = team(W, f.h), Aw = team(W, f.a);
+  G._an = { f, r };
   const sc = side => r.goals.filter(g => g.side === side).map(g => `${esc(SPECIES[W.players[g.id]?.sp]?.n || '?')} ${g.m}'`).join(', ');
   const same = R.results.filter(x => x.f.c === f.c && x !== R.results.find(y => y.f === f)).slice(0, 12);
   modal(`<h4>${esc(W.comps[f.c]?.n || '')}</h4>
@@ -335,8 +348,9 @@ function resultModal({ f, r }, R) {
     ${r.pen ? `<p class="acc" style="margin:0;text-align:center">Rigori ${r.pen[0]}-${r.pen[1]}</p>` : ''}
     <div class="row sp mut" style="font-size:14px"><span>${sc(0)}</span><span>${sc(1)}</span></div>
     ${r.motm && W.players[r.motm] ? `<p style="margin:0">Migliore in campo: <b>${esc(SPECIES[W.players[r.motm].sp].n)}</b> (${r.rt[r.motm]})</p>` : ''}
+    ${r.an ? `<div class="row"><button class="btn" data-act="showAn">Analisi della partita</button></div>` : ''}
     ${same.length ? `<h4>Altri risultati</h4><div class="tw"><table><tbody>${same.map(({ f, r }) => `<tr><td class="r">${esc(tName(W, f.h))}</td><td class="c num"><b>${r.hg}-${r.ag}</b>${r.pen ? ` <span class="mut">(${r.pen[0]}-${r.pen[1]} rig.)</span>` : ''}</td><td>${esc(tName(W, f.a))}</td></tr>`).join('')}</tbody></table></div>` : ''}
-    <div class="row"><button class="btn pri" data-act="close">Chiudi</button></div>`);
+    <div class="row"><button class="btn pri" data-act="close">Chiudi</button>${drawPending(W) ? '<button class="btn" data-act="showDraw">Sorteggio ▸</button>' : ''}</div>`);
 }
 
 // ---------- eventi ----------
@@ -346,7 +360,8 @@ document.addEventListener('click', e => {
   if (el.tagName === 'A') e.preventDefault();
   f(el, e);
 });
-document.addEventListener('change', e => { const el = e.target.closest('[data-ch]'); if (el && A[el.dataset.ch]) A[el.dataset.ch](el, e); });
+// il cambio si gestisce subito dopo l'evento: ridisegnare durante un blur fa perdere il nodo al browser
+document.addEventListener('change', e => { const el = e.target.closest('[data-ch]'); if (el && A[el.dataset.ch]) setTimeout(() => A[el.dataset.ch](el, e), 0); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 A.close = () => closeModal();
 window.addEventListener('hashchange', () => {

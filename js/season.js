@@ -1,7 +1,7 @@
 // Avanzamento della carriera: slot di gioco, effetti settimanali, finanze, dirigenza, mercato, fine stagione.
 import { REGIONS, homeOf, SPECIES, REGION_WEATHER, ATTR, ROLES } from './data.js';
 import { bestFormation, recount, legendaries, rebornAsYouth, isUnique, isLimited, capOf, joinBlock, levelPremium, AI_PREMIUM_MAX, legCount, SQUAD_MAX, SQUAD_MIN, LEG_MAX, DIVS, DIV_NAME, available, slotsOf, autoPick, teamOvr, ovr, ovrAt, natRole, value, askWage, makeYouth, makePlayer, pickSpecies, newStats, trSum, personName, attrs } from './world.js';
-import { Match, shootout, pname } from './engine.js';
+import { Match, shootout, pname, analysis } from './engine.js';
 import { buildCalendar, setupComps, computeQual, fixturesFor, record, needsShootout, afterSlot, setupTypeCup, team, leagueId, cupId, CL, EL, TC, COMP_NAME, sortTable, compWinner, compRunnerUp, windowOpen, slotLabel, playoffId } from './comps.js';
 import { rnd, ri, pick, chance, clamp, shuffle, gauss } from './rng.js';
 import { aiMarket, returnLoans, setBudgets, logTx, aiTarget, SQUAD_START, wageBill, acceptLoan, incomeYear } from './market.js';
@@ -203,12 +203,19 @@ export function fillSquad(W, t, min) {
 }
 function aiTactics(W, t) {
   if (rnd() < .04) bestFormation(W, t);
+  // anche i club del computer preparano le partite: una o due sessioni a caso
+  if (!t.prep || rnd() < .25) t.prep = shuffle(['pos', 'def', 'set']).slice(0, ri(1, 2));
 }
 // gioca (o registra, se già giocata in diretta) una partita
 export function playFixture(W, f, result) {
   const H = team(W, f.h), A = team(W, f.a);
   let r = result;
-  if (!r) { const m = new Match(W, H, A, { weather: f.weather, neutral: f.neutral }); m.run(); r = m.result(); r.ev = m.ev; }
+  if (!r) {
+    // le partite dell'utente registrano le azioni: servono all'analisi del dopo partita
+    const mine = W.user && (f.h === W.user.team || f.a === W.user.team);
+    const m = new Match(W, H, A, { weather: f.weather, neutral: f.neutral, trace: mine }); m.run(); r = m.result(); r.ev = m.ev;
+    if (mine) r.an = analysis(m);
+  }
   let pen = null;
   if (needsShootout(W, f, r)) pen = r.pen || shootout(W, H, A);
   r.pen = pen;
@@ -537,7 +544,7 @@ export function sellerMin(W, p, buyer) {
   const key = t.xi.includes(p.id) ? 1.35 : 1.1;
   const repGap = buyer ? clamp((t.rep - buyer.rep) / 100, -.2, .3) : 0;
   const yrs = p.con.y <= 1 ? .75 : 1;
-  return Math.round(value(p) * key * (1 + repGap) * yrs * 10) / 10;
+  return Math.max(.01, Math.round(value(p) * key * (1 + repGap) * yrs * 100) / 100);
 }
 export function evaluateBid(W, buyer, p, fee) {
   if (p.team < 0) return { res: 'ok', ask: 0 };
@@ -548,9 +555,9 @@ export function evaluateBid(W, buyer, p, fee) {
   const top3 = t.pl.map(id => W.players[id]).sort((a, b) => ovr(b) - ovr(a)).slice(0, 3);
   // cedere uno dei migliori a un club meno prestigioso si fa solo a peso d'oro
   const star = top3.includes(p) && buyer.rep < t.rep - 12;
-  const min = Math.round(sellerMin(W, p, buyer) * (star ? 1.5 : 1) * 10) / 10;
+  const min = Math.round(sellerMin(W, p, buyer) * (star ? 1.5 : 1) * 100) / 100;
   if (fee >= min) return { res: 'ok', ask: min };
-  const ask = Math.round(min * 1.05 * 10) / 10;
+  const ask = Math.round(min * 1.05 * 100) / 100;
   if (fee >= min * .75) return { res: 'counter', ask, why: `${t.n} chiede ${money(ask)}.` };
   return { res: 'no', ask, low: fee < min * .4, why: `${t.n} considera l'offerta troppo bassa${star ? ': è uno dei suoi migliori' : ''}. Per trattare chiede ${money(ask)}.` };
 }

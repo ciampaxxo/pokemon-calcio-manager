@@ -5,7 +5,7 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
 ## Modalità
 
 **Carriera (principale)**
-- 10 campionati regionali (Kanto, Johto, Hoenn, Sinnoh, Unima, Kalos, Alola, Galar, Paldea e Insubria), ognuno con 4 divisioni da 10 squadre: 400 club. I club portano i nomi italiani delle città e dei luoghi della loro regione; l'Insubria ha città reali (Milano, Como, Varese, Lugano…). Le rose partono da 15 giocatori e possono arrivare a 24 (minimo 13, con almeno 2 portieri, 4 difensori, 4 centrocampisti e 2 attaccanti).
+- 10 campionati regionali (Kanto, Johto, Hoenn, Sinnoh, Unima, Kalos, Alola, Galar, Paldea e Insubria), ognuno con 4 divisioni da 10 squadre: 400 club. I club portano i nomi italiani delle città e dei luoghi della loro regione; l'Insubria ha le sue città (Mediolanum, Belgiro, Vergate, Nebbiate, Valforno…). Le rose partono da 15 giocatori e possono arrivare a 24 (minimo 13, con almeno 2 portieri, 4 difensori, 4 centrocampisti e 2 attaccanti).
   Ogni Pokémon nasce e gioca soprattutto nel campionato della sua regione; l'Insubria non ha Pokémon propri e li prende da tutte le regioni.
 - Ogni forma è un Pokémon a sé e non ci sono evoluzioni. Gli esemplari per forma dipendono dal BST (statistiche di Pokémon Essentials): da 500 in su ne esistono 2, da 400 a 499 ne esistono 3. Quando uno di loro si ritira, la stessa specie torna da giovanissima nelle giovanili di un club.
   Le forme più deboli (BST sotto 400) hanno più copie, quante ne servono a riempire le rose, e popolano soprattutto le divisioni inferiori.
@@ -40,6 +40,8 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
 - **Premi e contributi**: a inizio stagione la società versa un contributo che cresce con la divisione e con il piazzamento dell'anno prima; a fine campionato si incassano i premi per la posizione, un bonus per la promozione o un paracadute per la retrocessione; le coppe pagano ogni turno superato, l'accesso e le vittorie nei gironi europei e anche il finalista sconfitto. Tutte le cifre sono nella pagina Finanze.
 - **Conti in rosso**: un saldo negativo costa interessi ogni settimana e fa perdere fiducia alla dirigenza; un buco più grande di un anno di entrate costa la panchina.
 - **Prestito bancario**: per uscire dal rosso o finanziare i lavori, da restituire in una stagione con l'8% di interessi.
+- **Mercato con filtri** a forbice (valutazione, età, prezzo richiesto), stipendio massimo, divisione, tipo, rarità, potenziale, contratti in scadenza e «Alla mia portata»; risultati a pagine e ordinabili; «Trova giocatori simili» dalla scheda di un giocatore.
+- **Consigli dello staff** nelle trattative, **preparazione della partita** (fino a 3 sessioni: possesso, non possesso, palle inattive), **indicazioni dalla panchina** in diretta, **analisi del dopo partita** (mappe di calore e rete dei passaggi) e **sorteggi di coppa animati**, sull'idea delle novità di FM27 Touch.
 - **Calendario** della stagione mese per mese, con la data di oggi: competizioni, finestre di mercato, avversari e risultati.
 - **Note di aggiornamento** nel menu principale e nelle impostazioni (`js/patchnotes.js`).
 - **Amichevoli di precampionato** organizzate dall'allenatore, e una segnalazione quando nelle giovanili arriva un possibile fenomeno.
