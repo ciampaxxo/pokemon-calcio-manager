@@ -6,6 +6,7 @@ export const PATCH_NOTES = [
     'Mercato: tutti i giocatori, a pagine da 25 a 200, ordinabili per valutazione, prezzo, età, potenziale e stipendio.',
     'Nuovi filtri: forbice di valutazione, età e prezzo richiesto, stipendio massimo, divisione del club, tipo, rarità (unici, shiny, rari, comuni), potenziale, contratto in scadenza, niente leggendari e «Alla mia portata» (budget e margine stipendi).',
     'Si vede il prezzo che chiede oggi il club, non solo il valore.',
+    'Tattiche: la condizione dei titolari si vede sul campo (barra sotto ogni giocatore) e nella nuova tabella «In campo», con morale e stato.',
     '«Trova giocatori simili»: dalla scheda di un giocatore, alternative con ruolo, attributi ed età vicini.',
     'Consigli dello staff nelle trattative: l’osservatore stima quanto chiede il club o fin dove può arrivare chi compra; l’allenatore in seconda dice quanto chiederebbe il giocatore accogliendo le sue richieste.',
     'Preparazione della partita: fino a 3 sessioni (possesso, non possesso, palle inattive) prima di ogni gara.',

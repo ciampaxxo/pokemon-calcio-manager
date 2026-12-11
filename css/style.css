@@ -141,6 +141,7 @@ th[data-sort]{cursor:pointer}th[data-sort]:hover{color:var(--ink)}
 .slot.sel .spr{outline:3px solid var(--acc)}
 .slot .nm{font:600 12px/1.1 var(--hd);text-transform:uppercase;background:#000c;padding:1px 5px;border-radius:3px;max-width:86px;overflow:hidden;text-overflow:ellipsis}
 .slot .rl{font:700 11px var(--hd);color:var(--acc)}
+.slot .sfit{display:block;width:46px;height:5px;background:#000a;border-radius:3px;overflow:hidden}.slot .sfit i{display:block;height:100%}
 .slot.empty .spr{background:#0005;border:2px dashed #fff8}
 .slot.drop .spr{outline:3px dashed var(--acc)}
 

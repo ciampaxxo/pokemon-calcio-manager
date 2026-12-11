@@ -194,7 +194,7 @@ SCREENS.tattiche = g => {
   const selI = g.tsel ?? null, role = selI != null ? slots[selI][0] : null;
   const pitch = `<div class="pitch"><div class="box" style="top:0"></div><div class="box" style="bottom:0"></div>${slots.map(([r, x, y], i) => {
     const p = Wd.players[u.xi[i]];
-    return `<button class="slot ${selI === i ? 'sel' : ''} ${p ? '' : 'empty'}" style="left:${x}%;top:${93 - y * .95}%" data-act="tslot" data-i="${i}">${p ? sprite(p.sp) : '<span class="spr"></span>'}<span class="nm">${p ? esc(pName(p)) : 'Vuoto'}</span><span class="rl">${r} ${p ? ovrAt(p, r) : ''}${p && (p.inj || p.ban) ? ' ⚠' : ''}</span></button>`;
+    return `<button class="slot ${selI === i ? 'sel' : ''} ${p ? '' : 'empty'}" style="left:${x}%;top:${93 - y * .95}%" data-act="tslot" data-i="${i}">${p ? sprite(p.sp) : '<span class="spr"></span>'}<span class="nm">${p ? esc(pName(p)) : 'Vuoto'}</span><span class="rl">${r} ${p ? ovrAt(p, r) : ''}${p && (p.inj || p.ban) ? ' ⚠' : ''}</span>${p ? `<span class="sfit" title="Condizione ${Math.round(p.fit)}%"><i style="width:${Math.round(p.fit)}%;background:${fitCol(p.fit)}"></i></span>` : ''}</button>`;
   }).join('')}</div>`;
   const others = u.pl.filter(id => !u.xi.includes(id)).map(id => Wd.players[id]).sort((a, b) => (role ? ovrAt(b, role) - ovrAt(a, role) : ovr(b) - ovr(a)));
   const xiP = u.xi.filter(Boolean).map(id => Wd.players[id]);
@@ -207,6 +207,7 @@ SCREENS.tattiche = g => {
       ${pitch}<p class="mut" style="margin:0">Tocca un posto sul campo, poi un giocatore dall'elenco per metterlo lì. I numeri sono il rendimento in quel ruolo.</p></div>
     <div class="card" style="display:grid;gap:10px;align-content:start">
       <div class="row"><label class="f">Capitano${sel('trole', opt, u.tac.cap, 'data-r="cap"')}</label><label class="f">Rigori${sel('trole', opt, u.tac.pen, 'data-r="pen"')}</label><label class="f">Punizioni${sel('trole', opt, u.tac.fk, 'data-r="fk"')}</label></div>
+      ${selI == null ? `<h3>In campo</h3><div class="tw"><table><thead><tr><th>Pokémon</th><th>Posto</th><th class="c">Val</th><th>Cond</th><th class="r">Mor</th><th></th></tr></thead><tbody>${slots.map(([r], i) => { const p = Wd.players[u.xi[i]]; return p ? `<tr class="click" data-act="tslot" data-i="${i}"><td><span class="pn">${sprite(p.sp)}<b>${esc(pName(p))}</b></span></td><td>${roleTag(r)}</td><td class="c">${ovrBox(ovrAt(p, r))}</td><td style="min-width:60px">${bar(p.fit, 100, fitCol(p.fit))}</td><td class="r ${p.mor < 40 ? 'bad' : p.mor > 75 ? 'good' : ''}">${Math.round(p.mor)}</td><td>${status(p)}</td></tr>` : ''; }).join('')}</tbody></table></div>` : ''}
       <h3>${selI != null ? `Chi mettere come ${ROLE_NAME[role]}?` : 'Panchina e riserve'}</h3>
       <div class="tw" style="max-height:560px"><table><thead><tr><th>Pokémon</th><th>Ruolo</th><th class="c">${role || 'Val'}</th><th>Cond</th><th></th></tr></thead><tbody>${others.map(p => {
     const onB = u.bench.includes(p.id);
