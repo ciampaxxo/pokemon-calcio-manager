@@ -1,10 +1,11 @@
 // Le schermate della carriera, in stile Football Manager.
 import { SPECIES, REGIONS, ROLES, ROLE_NAME, ATTR, ATTR_NAME, FORMATIONS, TYPES, WEATHER } from './data.js';
-import { DIV_NAME, DIVS, SQUAD_MAX, SQUAD_MIN, isUnique, joinBlock, ovr, ovrAt, natRole, value, attrs, teamOvr, autoPick, slotsOf, available, trSum } from './world.js';
+import { DIV_NAME, DIVS, SQUAD_MAX, SQUAD_MIN, isUnique, isLimited, capOf, joinBlock, ovr, ovrAt, natRole, value, attrs, teamOvr, autoPick, slotsOf, available, trSum } from './world.js';
 import { STYLES, DIALS, traitsOf, TRAITS } from './engine.js';
-import { team, leagueId, cupId, playoffId, CL, EL, TC, sortTable, fixturesFor, slotLabel, windowOpen, compWinner } from './comps.js';
+import { team, leagueId, cupId, playoffId, CL, EL, TC, sortTable, fixturesFor, slotLabel, windowOpen, compWinner, weekDate, dateText, MONTHS, slotKind, isWindowSlot, todayText } from './comps.js';
 import { userTeam, slotCode, FOCUS, INTENSITY, STAFF_ROLES, makeStaff, evaluateBid, wageAsk, counterBid, moveTo, release, acceptBid, takeJob, applyJob, msg, news, sellerMin, fixXI, assignNumbers, TV, sack, PRIZE_POS, CUP_PRIZE, CUP_RUNNER, EURO_PRIZE, EURO_RUNNER, BOARD, PROMO_BONUS, boardGrant, courseCost, courseWeeks } from './season.js';
-import { esc, kit, sprite, types, typeTag, ovrBox, ovrShown, potShown, money, stars, crest, tLink, tName, know, roleTag, status, bar, fitCol, modal, closeModal, toast, pName, spName } from './ui.js';
+import { notesHTML } from './patchnotes.js';
+import { esc, kit, sprite, types, typeTag, ovrBox, ovrShown, potShown, money, stars, crest, tLink, tName, know, roleTag, status, bar, fitCol, modal, closeModal, toast, pName, spName, mIn, readMoney } from './ui.js';
 import { pack } from './store.js';
 import { evaluateLoan, loanMove, acceptLoan, budgetCheck, shiftBudget, wageBill, incomeYear, canLose, logTx, transfer } from './market.js';
 import { FAC, FAC_KEYS, CAP, facCost, facWeeks, facUpkeep, upkeepYear, canBuild, startProj, merchYear, seats } from './facilities.js';
@@ -132,7 +133,7 @@ export function openPlayer(id, note = '') {
       <div class="row">${p.pre != null ? `<span class="bad">Ha firmato un pre-contratto con ${esc(Wd.teams[p.pre].n)}: a fine stagione se ne va.</span>` : `<button class="btn" data-act="renewTalk" data-id="${p.id}">${A.dealOf && A.dealOf(p.id)?.side === 'renew' ? 'Riprendi il rinnovo' : 'Tratta il rinnovo'}</button><span class="mut">Contratto: ${p.con.y === 1 ? 'scade a fine stagione' : `ancora ${p.con.y} stagioni`}${p.con.y <= 1 ? '' : ''}${p.rc ? ` · clausola ${money(p.rc)}` : ''}</span>`}</div>
       ${A.dealOf && A.dealOf(p.id)?.side === 'out' ? `<div class="row"><span class="acc">C'è un'offerta di ${esc(Wd.teams[A.dealOf(p.id).club].n)} per lui.</span><button class="btn sm pri" data-act="openDeal" data-id="${A.dealOf(p.id).id}">Apri la trattativa</button></div>` : ''}
       ${p.loan ? `<p class="mut" style="margin:0">In prestito da ${esc(Wd.teams[p.loan.from].n)} fino a fine stagione: non si può vendere né svincolare.</p>` : `<div class="row">${p.loanList ? '<span>Offerto in prestito: le richieste arriveranno nella posta.</span><button class="btn sm" data-act="loanList" data-id="' + p.id + '">Ritira l’offerta</button>' : `<button class="btn sm" data-act="loanList" data-id="${p.id}">Offri in prestito</button><span class="mut">Un altro club lo farà giocare fino a fine stagione, pagandogli lo stipendio.</span>`}</div>`}
-      ${p.loan ? '' : `<div class="row">${p.list ? `<span>In vendita a <b>${money(p.list)}</b></span><button class="btn sm" data-act="unlist" data-id="${p.id}">Togli dal mercato</button>` : `<label class="f">Prezzo richiesto (M)<input type="number" step="0.1" min="0" id="lp" value="${(value(p) * 1.2).toFixed(1)}"></label><button class="btn" data-act="list" data-id="${p.id}" style="align-self:end">Metti in vendita</button>`}</div>`}`}
+      ${p.loan ? '' : `<div class="row">${p.list ? `<span>In vendita a <b>${money(p.list)}</b></span><button class="btn sm" data-act="unlist" data-id="${p.id}">Togli dal mercato</button>` : `${mIn('lp', 'Prezzo richiesto', value(p) * 1.2)}<button class="btn" data-act="list" data-id="${p.id}" style="align-self:end">Metti in vendita</button>`}</div>`}`}
       <div class="row">${inXi ? `<button class="btn sm" data-act="setRole" data-r="cap" data-id="${p.id}">Capitano</button><button class="btn sm" data-act="setRole" data-r="pen" data-id="${p.id}">Rigorista</button><button class="btn sm" data-act="setRole" data-r="fk" data-id="${p.id}">Punizioni</button>` : ''}
       ${p.loan ? '' : `<button class="btn sm danger" data-act="release" data-id="${p.id}">Svincola (${money(Math.round(p.con.w * p.con.y * .5 * 100) / 100)})</button>`}</div></div></div>`;
   } else if (u && !t?.nat) {
@@ -146,10 +147,10 @@ export function openPlayer(id, note = '') {
   }
   modal(`<div class="row" style="align-items:flex-start;gap:18px">${sprite(p.sp, 'big')}<div style="flex:1;display:grid;gap:6px">
       <h2>${esc(spName(p.sp))} ${p.sh ? `<span class="mut">#${p.sh}</span>` : ''}</h2>
-      <div class="row">${types(p.sp)} ${roleTag(sp.role)} ${sp.role2 ? `<span class="mut">alt. ${sp.role2}</span>` : ''} ${sp.leg ? '<span class="tag" style="background:#7b2cbf">Leggendario</span>' : isUnique(p.sp) ? '<span class="tag" style="background:#8a6d00">Unico</span>' : ''}</div>
+      <div class="row">${types(p.sp)} ${roleTag(sp.role)} ${sp.role2 ? `<span class="mut">alt. ${sp.role2}</span>` : ''} ${sp.shy ? '<span class="tag" style="background:#d4a100;color:#111">Shiny</span>' : ''}${sp.leg ? '<span class="tag" style="background:#7b2cbf">Leggendario</span>' : sp.px ? '<span class="tag" style="background:#b5485d">Paradosso</span>' : isUnique(p.sp) ? '' : isLimited(p.sp) ? `<span class="tag" style="background:#8a6d00">Rara (${capOf(p.sp)} esemplari)</span>` : ''}</div>
       <div class="row">${t ? tLink(Wd, t.id) : t === null && p.team === -1 ? '<span class="mut">Svincolato</span>' : ''}<span class="mut">${p.age} anni · da ${esc(p.from)} · ${sp.h} m · ${sp.w} kg</span></div>
       <div class="row"><span>Valutazione ${ovrShown(Wd, p)}</span><span>Potenziale ${potShown(Wd, p)}</span><span class="mut">Valore ${k >= 60 ? money(value(p)) : '?'}</span>${p.team >= 0 && !p.yt ? `<span class="mut">Contratto ${money(p.con.w)} × ${p.con.y} anni</span>` : ''}</div>
-      ${status(p) ? `<div>${status(p)}</div>` : ''}<div class="mut">${isUnique(p.sp) ? '<b class="acc">Esemplare unico al mondo</b>' : 'Forma comune: ne esistono più esemplari'}</div>
+      ${status(p) ? `<div>${status(p)}</div>` : ''}<div class="mut">${isUnique(p.sp) ? `<b class="acc">Esemplare unico al mondo</b>${sp.shy ? ' · versione shiny, un po’ più forte della forma normale' : ''}` : isLimited(p.sp) ? `Forma rara: ne esistono al massimo ${capOf(p.sp)} esemplari` : 'Forma comune: ne esistono più esemplari'}</div>
     </div></div>${note ? `<div class="reveal">${esc(note)}</div>` : ''}
     <div class="grid g2"><div class="card"><h3>Attributi</h3>${ATTR.map(x => `<div class="attr"><span>${ATTR_NAME[x]}</span>${bar(a[x], 99, a[x] >= 75 ? 'var(--good)' : a[x] >= 55 ? 'var(--acc)' : 'var(--mid)')}<b class="num r">${fuzzy(a[x])}</b></div>`).join('')}
       ${tr.length ? `<div class="row" style="margin-top:8px">${tr.map(x => `<span class="tag" title="${esc(TRAITS[x].d || '')}">${esc(TRAITS[x].n || x)}</span>`).join('')}</div>` : ''}
@@ -159,7 +160,7 @@ export function openPlayer(id, note = '') {
     <div class="card"><h3>Statistiche</h3><div class="row" style="gap:18px"><span>Stagione: <b>${st.ap}</b> presenze, <b>${st.g}</b> gol, <b>${st.a}</b> assist, voto <b>${st.ap ? (st.rt / st.ap).toFixed(2) : '—'}</b>, ${st.mvp} volte migliore in campo, ${st.yc} gialli, ${st.rc} rossi</span><span class="mut">Carriera: ${p.car.ap} presenze, ${p.car.g} gol, ${p.car.a} assist${p.car.nat ? `, ${p.car.nat} in nazionale (${p.car.ng || 0} gol)` : ''}</span></div></div>
     ${actions}`);
 }
-A.list = el => { const p = W().players[+el.dataset.id]; p.list = Math.max(.05, parseFloat(document.getElementById('lp').value) || value(p)); openPlayer(p.id, 'Messo in vendita: le offerte arriveranno nella posta quando il mercato è aperto.'); };
+A.list = el => { const p = W().players[+el.dataset.id]; p.list = Math.max(.01, Math.round((readMoney('lp') || value(p)) * 100) / 100); openPlayer(p.id, 'Messo in vendita: le offerte arriveranno nella posta quando il mercato è aperto.'); };
 A.loanList = el => { const p = W().players[+el.dataset.id]; p.loanList = p.loanList ? null : 1; if (p.loanList) p.list = null; openPlayer(p.id, p.loanList ? 'Offerto in prestito: quando il mercato è aperto le richieste arriveranno nella posta.' : ''); };
 A.askLoan = el => {
   const Wd = W(), p = Wd.players[+el.dataset.id], u = userTeam(Wd);
@@ -256,11 +257,35 @@ SCREENS.calendario = g => {
   const row = (c, slot, h, a, score, cls = '') => `<tr class="${cls}"><td class="mut">${esc(slot)}</td><td>${esc(c)}</td><td class="r">${tLink(Wd, h, me)}</td><td class="c num"><b>${score}</b></td><td>${tLink(Wd, a, me)}</td></tr>`;
   const pre = Wd.calendar.map((s, i) => [s, i]).filter(([s, i]) => s[0] === 'P' && i >= Wd.week);
   const fr = pre.length ? `<div class="card"><h3>Amichevoli di precampionato</h3><p class="mut" style="margin:0 0 8px">Servono a dare minuti e ritmo alla rosa e portano un piccolo incasso se giochi in casa. Niente squalifiche, ma ci si può fare male.</p>${pre.map(([s]) => { const f = (Wd.fr || []).find(x => x.slot === s); return `<div class="row sp" style="padding:4px 0;border-bottom:1px solid var(--ln)"><span>${esc(slotLabel(s))}</span>${f ? `<span class="row">${tLink(Wd, f.h, me)} <span class="mut">vs</span> ${tLink(Wd, f.a, me)} <button class="btn sm ghost" data-act="frDel" data-s="${s}">Annulla</button></span>` : `<button class="btn sm" data-act="frNew" data-s="${s}">Organizza un’amichevole</button>`}</div>`; }).join('')}</div>` : '';
-  return head('Calendario') + fr + `<div class="tw"><table><thead><tr><th>Turno</th><th>Competizione</th><th class="r">Casa</th><th class="c">Risultato</th><th>Trasferta</th></tr></thead><tbody>
+  return head('Calendario') + seasonCal(Wd) + fr + `<div class="tw"><table><thead><tr><th>Turno</th><th>Competizione</th><th class="r">Casa</th><th class="c">Risultato</th><th>Trasferta</th></tr></thead><tbody>
    ${past.map(r => { const my = r.h === me ? r.hg : r.ag, ot = r.h === me ? r.ag : r.hg; return row(r.cn, slotLabel(Wd.calendar[r.w]), r.h, r.a, `<span class="${my > ot ? 'good' : my < ot ? 'bad' : ''}">${r.hg}-${r.ag}</span>${r.pen ? ` <small class="mut">(${r.pen[0]}-${r.pen[1]} rig.)</small>` : ''}`); }).join('')}
    ${next.map(f => row(Wd.comps[f.c]?.n || 'Amichevole', slotLabel(f.slot), f.h, f.a, 'vs', f.w === Wd.week ? 'me' : '')).join('')}</tbody></table></div><p class="mut" style="margin:0">Le partite delle coppe compaiono dopo ogni sorteggio.</p>`;
 };
 
+// la stagione a colpo d'occhio: mese per mese, una casella per settimana, colorata per competizione
+const KIND = { pre: 'Precampionato', lg: 'Campionato', cup: 'Coppa nazionale', eu: 'Coppe internazionali', po: 'Spareggi', tc: 'Coppa dei Tipi' };
+function seasonCal(Wd) {
+  const me = Wd.user.team, mine = new Map();
+  for (const r of (Wd.user.res || []).filter(r => r.s === Wd.season)) mine.set(r.w, r);
+  for (const f of upcoming(Wd, 60)) if (!mine.has(f.w)) mine.set(f.w, f);
+  const months = [];
+  Wd.calendar.forEach((s, w) => {
+    const d = weekDate(Wd.season, w), m = d.getUTCMonth();
+    let M = months[months.length - 1];
+    if (!M || M.m !== m) months.push(M = { m, y: d.getUTCFullYear(), w: [] });
+    M.w.push([s, w, d]);
+  });
+  const cell = ([s, w, d]) => {
+    const f = mine.get(w), opp = f ? (f.h === me ? f.a : f.h) : null;
+    const res = f && f.hg != null ? (() => { const my = f.h === me ? f.hg : f.ag, ot = f.h === me ? f.ag : f.hg; return `<b class="${my > ot ? 'good' : my < ot ? 'bad' : ''}">${my}-${ot}</b>`; })() : '';
+    const short = s[0] === 'L' ? 'G' + s.slice(1) : s[0] === 'P' ? 'Pre' : s[0] === 'C' ? 'Coppa' : s[0] === 'E' ? 'Int.' : s[0] === 'S' ? 'Spar.' : 'Tipi';
+    return `<div class="wk k-${slotKind(s)}${w === Wd.week ? ' now' : ''}${w < Wd.week ? ' done' : ''}${isWindowSlot(s) ? ' mkt' : ''}" title="${esc(slotLabel(s))}${opp != null ? ' · ' + esc(tName(Wd, opp)) : ''}">
+      <small>${d.getUTCDate()}</small><b>${short}</b>${opp != null ? `<small class="op">${f.h === me ? '' : '@'}${esc(team(Wd, opp)?.sh || '')}</small>${res}` : ''}</div>`;
+  };
+  return `<div class="card"><div class="row sp"><h3>Oggi: ${esc(todayText(Wd))}</h3><small class="mut">${esc(slotLabel(Wd.calendar[Math.min(Wd.week, Wd.calendar.length - 1)]))}</small></div>
+    <div class="cal">${months.map(M => `<div class="mo"><h4>${MONTHS[M.m]} ${M.y}</h4><div class="wks">${M.w.map(cell).join('')}</div></div>`).join('')}</div>
+    <div class="row legend">${Object.entries(KIND).map(([k, n]) => `<span><i class="wk k-${k}"></i>${n}</span>`).join('')}<span><i class="wk mkt"></i>Mercato aperto</span><span class="mut">@ = in trasferta</span></div></div>`;
+}
 A.frNew = el => {
   const Wd = W(), u = userTeam(Wd), s = el.dataset.s, busy = new Set((Wd.fr || []).filter(f => f.slot === s).flatMap(f => [f.h, f.a]));
   const ops = Wd.teams.filter(t => t !== u && !busy.has(t.id)).sort((a, b) => (a.reg === u.reg ? 0 : 1) - (b.reg === u.reg ? 0 : 1) || Math.abs(a.div - u.div) - Math.abs(b.div - u.div) || teamOvr(Wd, b) - teamOvr(Wd, a)).slice(0, 18);
@@ -558,6 +583,7 @@ SCREENS.fine = g => {
 // ---------- IMPOSTAZIONI ----------
 SCREENS.impostazioni = g => head('Impostazioni') + `<div class="grid g2"><div class="card" style="display:grid;gap:10px"><h3>Salvataggio</h3><p class="mut" style="margin:0">La carriera si salva da sola a ogni settimana in questo browser. Per spostarla altrove copia il salvataggio e incollalo in un file .json, poi importalo dalla schermata iniziale.</p>
   <div class="row"><button class="btn pri" data-act="save">Salva ora</button><button class="btn" data-act="copySave">Copia salvataggio</button><button class="btn ghost" data-act="toTitle">Menu principale</button></div></div>
-  <div class="card"><h3>Partita in diretta</h3><label class="f">Velocità predefinita${sel('liveSpeed', [[600, 'Lenta'], [250, 'Normale'], [90, 'Veloce'], [25, 'Velocissima']], g.speed || 250)}</label></div></div>`;
+  <div class="card"><h3>Partita in diretta</h3><label class="f">Velocità predefinita${sel('liveSpeed', [[600, 'Lenta'], [250, 'Normale'], [90, 'Veloce'], [25, 'Velocissima']], g.speed || 250)}</label></div></div>
+  <div class="card"><h3>Note di aggiornamento</h3><div class="pnotes">${notesHTML()}</div></div>`;
 A.copySave = async () => { try { await navigator.clipboard.writeText(pack(W())); toast('Salvataggio copiato negli appunti'); } catch { toast('Il browser non permette di copiare'); } };
 A.liveSpeed = el => { G().speed = +el.value; };

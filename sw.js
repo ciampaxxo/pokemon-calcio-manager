@@ -1,6 +1,6 @@
 // Generato da tools/make-sw.py: non modificarlo a mano.
 // Prima la rete per la pagina (così gli aggiornamenti arrivano), la cache per tutto il resto; offline tutto dalla cache.
-const CACHE = 'pcm-34d380e79639';
+const CACHE = 'pcm-d24e556d7a48';
 const FILES = [
 "./",
 "index.html",
@@ -17,6 +17,7 @@ const FILES = [
 "js/facilities.js",
 "js/live.js",
 "js/market.js",
+"js/patchnotes.js",
 "js/pitch.js",
 "js/rng.js",
 "js/screens.js",
@@ -32,6 +33,12 @@ const FILES = [
 "data/followers/atlas3.png",
 "data/followers/atlas4.png",
 "data/followers/atlas5.png",
+"data/followers/shiny0.png",
+"data/followers/shiny1.png",
+"data/followers/shiny2.png",
+"data/followers/shiny3.png",
+"data/followers/shiny4.png",
+"data/followers/shiny5.png",
 "icons/apple-touch-icon.png",
 "icons/favicon-64.png",
 "icons/icon-192.png",

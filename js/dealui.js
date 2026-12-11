@@ -2,7 +2,7 @@
 import { ovr, value, levelPremium } from './world.js';
 import { windowOpen } from './comps.js';
 import { userTeam, ROLE_PROM } from './season.js';
-import { esc, money, modal, toast, sprite, crest, spName } from './ui.js';
+import { esc, money, modal, toast, sprite, crest, spName, mIn, readMoney } from './ui.js';
 import { A, SCREENS, openPlayer } from './screens.js';
 import { wageBill, canLose } from './market.js';
 import * as D from './deals.js';
@@ -10,7 +10,7 @@ import * as D from './deals.js';
 const W = () => window.G.W;
 const rerender = () => A.render();
 const val = id => document.getElementById(id)?.value;
-const num = id => Math.max(0, parseFloat(val(id)) || 0);
+const num = readMoney;
 const sel = (id, opts, cur) => `<select id="${id}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 const dots = (n, max = 3) => `<span class="dots" title="Pazienza: quante risposte sbagliate restano prima che la trattativa salti">${'●'.repeat(Math.max(0, n))}${'○'.repeat(Math.max(0, max - n))}</span>`;
 const KIND = { in: 'Acquisto', out: 'Cessione', renew: 'Rinnovo' };
@@ -46,7 +46,7 @@ function actions(Wd, d, p, u, club) {
     const o = d.mine || d.off;
     return `<div class="card" style="display:grid;gap:8px"><h3>La loro offerta: ${esc(D.describe(Wd, d.off))}</h3>
       <p class="mut" style="margin:0">Puoi accettare, rifiutare o chiedere di più. Rispondi entro ${D.dayName(Wd, d.exp)}. Pazienza del club ${dots(d.pat)}</p>
-      <div class="row"><label class="f">Cifra (M)<input type="number" id="df" step="0.1" min="0" value="${(o.fee * (d.mine ? 1 : 1.2)).toFixed(1)}"></label>
+      <div class="row">${mIn('df', 'Cifra', o.fee * (d.mine ? 1 : 1.2))}
       <label class="f">Pagamento${sel('di', [[1, 'Tutto subito'], [2, 'In 2 rate annuali'], [3, 'In 3 rate annuali']], o.inst || 1)}</label>
       <label class="f">Percentuale sulla rivendita${sel('ds', D.SELL_ON.map(v => [v, v ? v + '%' : 'Nessuna']), o.sell || 0)}</label></div>
       <div class="row"><button class="btn pri" data-act="dAccOut" data-id="${d.id}">Accetta l'offerta</button><button class="btn" data-act="dCntOut" data-id="${d.id}">Controproposta</button><button class="btn danger" data-act="dRejOut" data-id="${d.id}">Rifiuta</button></div></div>`;
@@ -57,7 +57,7 @@ function actions(Wd, d, p, u, club) {
     return `<div class="card" style="display:grid;gap:8px"><h3>Offerta a ${esc(club.n)}</h3>
       ${d.counter ? `<p style="margin:0">Richiesta del club: <b>${esc(D.describe(Wd, d.counter))}</b></p>` : ''}
       <p class="mut" style="margin:0">Il club risponde in uno o due giorni. Le rate pesano meno sul budget di oggi ma il club le valuta un po' meno; una percentuale sulla rivendita o un giocatore in cambio rendono l'offerta più ricca. Pazienza del club ${dots(d.pat)}</p>
-      <div class="row"><label class="f">Cifra (M)<input type="number" id="df" step="0.1" min="0" value="${o.fee.toFixed(1)}"></label>
+      <div class="row">${mIn('df', 'Cifra', o.fee)}
       <label class="f">Pagamento${sel('di', [[1, 'Tutto subito'], [2, 'In 2 rate annuali'], [3, 'In 3 rate annuali']], o.inst || 1)}</label>
       <label class="f">Percentuale sulla rivendita${sel('ds', D.SELL_ON.map(v => [v, v ? v + '%' : 'Nessuna']), o.sell || 0)}</label>
       <label class="f">Giocatore in cambio${sel('dw', [['', 'Nessuno'], ...mine.map(s => [s.id, `${spName(s.sp)} (${ovr(s)}, ${money(value(s))})`])], o.swap ?? '')}</label></div>
@@ -76,15 +76,15 @@ function actions(Wd, d, p, u, club) {
     ${d.deal ? `<p style="margin:0">Accordo con ${esc(club.n)}: <b>${esc(D.describe(Wd, d.deal))}</b>.</p>` : ''}
     <div class="grid g2" style="gap:10px"><div><h4>Le sue richieste</h4><ul class="dem">${list.join('')}</ul></div>
     <div><h4>Stipendio</h4><p style="margin:0">Ora chiede <b>${money(d.ask)}</b> l'anno.</p>${prem > 1.04 ? `<p class="mut" style="margin:4px 0 0">Per lui ${esc(u.n)} è una squadra più debole: chiede ${Math.round((prem - 1) * 100)}% in più. Ogni richiesta accolta (ruolo, durata, clausola) riduce questo sovrapprezzo di un quinto.</p>` : ''}<p class="mut" style="margin:4px 0 0">Pazienza ${dots(d.cpat)}</p></div></div>
-    <div class="row"><label class="f">Stipendio annuo (M)<input type="number" id="cw" step="0.01" min="0" value="${(+t.w || 0).toFixed(2)}"></label>
+    <div class="row">${mIn('cw', 'Stipendio annuo', +t.w || 0)}
     <label class="f">Anni${sel('cy', [1, 2, 3, 4, 5].map(v => [v, v]), t.y)}</label>
-    <label class="f">Premio alla firma (M)<input type="number" id="cb" step="0.05" min="0" value="${(+t.b || 0).toFixed(2)}"></label>
+    ${mIn('cb', 'Premio alla firma', +t.b || 0)}
     <label class="f">Ruolo promesso${sel('cr', Object.entries(ROLE_PROM).map(([k, v]) => [k, v.n]), t.role)}</label>
-    <label class="f">Clausola rescissoria (M, 0 = nessuna)<input type="number" id="cc" step="0.5" min="0" value="${(+t.rc || 0).toFixed(1)}"></label></div>
+    ${mIn('cc', 'Clausola rescissoria (0 = nessuna)', +t.rc || 0)}</div>
     <p class="mut" style="margin:0">Il premio alla firma si paga subito ed è come stipendio spalmato sugli anni. Una promessa non mantenuta a fine stagione fa crollare il morale. Con la clausola, un club più importante può portartelo via pagandola.</p>
     <div class="row"><button class="btn pri" data-act="dTerms" data-id="${d.id}">Proponi</button><button class="btn" data-act="dMeet" data-id="${d.id}">Accogli tutte le richieste</button><button class="btn ghost" data-act="dQuit" data-id="${d.id}">Abbandona</button></div></div>`;
 }
-const r1 = v => Math.round(v * 10) / 10;
+const r1 = v => Math.round(v * 100) / 100;
 
 A.openDeal = el => {
   const Wd = W(), d = D.dealById(Wd, +el.dataset.id);

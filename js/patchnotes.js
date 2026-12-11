@@ -1,0 +1,58 @@
+// Note di aggiornamento: la più recente per prima. Si leggono dal menu principale e dalle impostazioni.
+import { esc, modal } from './ui.js';
+
+export const PATCH_NOTES = [
+  { v: '1.0', d: '11 dicembre 2026', t: 'Shiny, Insubria e calendario', l: [
+    'Dieci campionati regionali: ai nove delle regioni dei giochi si aggiunge l’Insubria, con club di Milano, Como, Varese, Lugano e dintorni e Pokémon di tutte le regioni.',
+    'Squadre con i nomi italiani delle città e dei luoghi delle regioni (Smeraldopoli, Fiordoropoli, Porto Alghepoli…). Galar, Alola e Paldea tengono i nomi originali.',
+    'Versioni shiny: ogni Pokémon ha la sua, in un solo esemplare al mondo e un po’ più forte (circa 4 punti di valutazione). Ha i suoi sprite e un bordo dorato.',
+    'Nuove copie: le forme con BST da 400 a 499 esistono in 3 esemplari, quelle da 500 in su in 2. Leggendari, ultra creature e forme paradosso restano unici. Le forme più deboli hanno le copie che servono a riempire le rose.',
+    'Calendario della stagione mese per mese, con la data di oggi in alto: competizioni, finestre di mercato, avversari e risultati.',
+    'Cifre più precise: nelle trattative si può offrire in mila ₽ o in milioni, con passi da 10 mila ₽.',
+    'Posta su telefono in verticale: il messaggio aperto e i suoi pulsanti (come «Apri la trattativa») stanno sopra l’elenco.',
+    'Note di aggiornamento nel menu principale e nelle impostazioni.'
+  ] },
+  { v: '0.9', d: '11 dicembre 2026', t: 'Nove campionati', l: [
+    'Tornano i campionati di tutte le regioni: Kanto, Johto, Hoenn, Sinnoh, Unima, Kalos, Alola, Galar e Paldea.',
+    'Mercato delle squadre del computer più veloce.'
+  ] },
+  { v: '0.8', d: '8 dicembre 2026', t: 'Mercato giorno per giorno', l: [
+    'Durante il mercato il tempo passa un giorno alla volta: i club rispondono dopo uno o due giorni.',
+    'Trattative con i club (cifra, rate, percentuale sulla rivendita, giocatore in cambio) e con i giocatori (stipendio, durata, premio alla firma, ruolo promesso, clausola).',
+    'Rinnovi trattabili prima della scadenza, avvisi sui contratti in scadenza, pre-contratti a parametro zero. In una carriera nuova tutti i contratti durano 5 stagioni.',
+    'Pagina Trattative con le trattative in corso e i contratti in scadenza.'
+  ] },
+  { v: '0.7', d: '8 dicembre 2026', t: 'Partita in diretta fedele', l: [
+    'Il campo della partita in diretta riproduce le azioni vere del motore: passaggi, contrasti, tiri, parate, gol.'
+  ] },
+  { v: '0.6', d: '8 dicembre 2026', t: 'Stipendi e forza della squadra', l: [
+    'Il giocatore sceglie in base alla forza della squadra e allo stipendio: pagando di più si convince anche chi è più forte.',
+    'Spareggi promozione-retrocessione, divisioni più distinte, svincolati.'
+  ] },
+  { v: '0.5', d: '8 dicembre 2026', t: 'Società e mercato attivo', l: [
+    'Strutture della società (stadio, centro allenamento, infermeria, vivaio, laboratorio, marketing) e fondazione di un club.',
+    'Rose fino a 24 giocatori e mercato attivo fra i club del computer, con prestiti e Centro trasferimenti.',
+    'Contributo della società e premi per piazzamenti e coppe.'
+  ] },
+  { v: '0.4', d: '8 dicembre 2026', t: 'Sul telefono', l: [
+    'Web app installabile e utilizzabile offline, ottimizzata per il telefono.',
+    'Attributi calcistici ricavati dalle statistiche base di Pokémon Essentials.'
+  ] },
+  { v: '0.3', d: '8 dicembre 2026', t: 'Campo animato', l: [
+    'Campo animato nella partita in diretta con gli sprite Followers di Essentials.'
+  ] },
+  { v: '0.2', d: '8 dicembre 2026', t: 'Forme uniche', l: [
+    'Le forme più forti esistono in un solo esemplare, i leggendari sono unici, coppa nazionale aperta a tutti i club.'
+  ] },
+  { v: '0.1', d: '8 dicembre 2026', t: 'Prima versione', l: [
+    'Carriera manageriale, motore della partita, competizioni nazionali e internazionali, Coppa dei Tipi e modalità Draft.'
+  ] }
+];
+export const VERSION = PATCH_NOTES[0].v;
+
+export function notesHTML(n = PATCH_NOTES.length) {
+  return PATCH_NOTES.slice(0, n).map(p => `<div class="pn-v"><h4>Versione ${esc(p.v)} · ${esc(p.t)} <small class="mut">${esc(p.d)}</small></h4><ul>${p.l.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('');
+}
+export function showNotes() {
+  modal(`<h3>Note di aggiornamento</h3><div class="pnotes">${notesHTML()}</div><div class="row"><button class="btn" data-act="close">Chiudi</button></div>`);
+}

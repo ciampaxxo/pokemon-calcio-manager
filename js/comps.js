@@ -43,6 +43,20 @@ export function slotLabel(s) {
   }
   return s;
 }
+// ---------- date ----------
+// ogni turno del calendario è una settimana: la stagione parte il primo lunedì di luglio e finisce a giugno
+export const MONTHS = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+const WDAYS = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
+export function weekDate(season, week, day = 0) {
+  const d = new Date(Date.UTC(2025 + season, 6, 1));
+  d.setUTCDate(d.getUTCDate() + (8 - d.getUTCDay()) % 7 + week * 7 + day);
+  return d;
+}
+export const dateText = (d, wd = true) => `${wd ? WDAYS[(d.getUTCDay() + 6) % 7] + ' ' : ''}${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+export const todayText = W => dateText(weekDate(W.season, Math.min(W.week, W.calendar.length - 1), W.day || 0)) + ' ' + weekDate(W.season, Math.min(W.week, W.calendar.length - 1), W.day || 0).getUTCFullYear();
+// che tipo di turno è, per i colori del calendario
+export const slotKind = s => ({ P: 'pre', L: 'lg', C: 'cup', E: 'eu', S: 'po', T: 'tc' })[s[0]] || 'lg';
+export const isWindowSlot = s => s[0] === 'P' || ['L9', 'L10', 'E5', 'L11'].includes(s);
 // finestre di mercato: precampionato e mercato invernale
 export const windowOpen = W => { const s = W.calendar[W.week]; return W.phase === 'pre' || (s && ['L9', 'L10', 'E5', 'L11'].includes(s)); };
 // coppa nazionale alla Copa del Rey: tutti i 40 club della regione, gara secca, sorteggio libero fra le divisioni;

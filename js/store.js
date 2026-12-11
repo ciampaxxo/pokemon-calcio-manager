@@ -32,7 +32,7 @@ export const pack = W => JSON.stringify({ v: 1, rng: getSeed(), W });
 export function unpack(txt) {
   const o = JSON.parse(txt);
   if (!o || !o.W || !o.W.teams) throw new Error('File non valido');
-  if ((o.W.v || 1) < 5) throw new Error('salvataggio di una versione precedente (quattro campionati): non è più compatibile con i nove campionati regionali');
+  if ((o.W.v || 1) < 6) throw new Error('salvataggio di una versione precedente: non è compatibile con le shiny, le nuove copie e la regione Insubria. Inizia una nuova carriera.');
   seed(o.rng || 1);
   ensureFac(o.W);
   return o.W;

@@ -1,22 +1,30 @@
 // Mattoni dell'interfaccia: escape, sprite, stemmi, valutazioni, modali, avvisi.
-import { SPECIES, TYPE_COL, spriteURL, ROLE_NAME } from './data.js';
+import { SPECIES, TYPE_COL, spriteURL, frameSVG, ROLE_NAME } from './data.js';
 import { ovr, ovrAt, natRole, value } from './world.js';
 import { team } from './comps.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const $ = s => document.querySelector(s);
-export const spName = sp => SPECIES[sp].n.replace(/ \((.+)\)$/, ' $1');
+export const spName = sp => SPECIES[sp].n.replace(/ \((.+)\)( ★)?$/, ' $1$2');
 export const pName = p => spName(p.sp);
 export function sprite(sp, cls = '') {
   const s = SPECIES[sp], c1 = TYPE_COL[s.ty[0]] || '#555', c2 = TYPE_COL[s.ty[1]] || c1;
   const u = spriteURL(sp);
-  return `<span class="spr ${cls}" style="background:radial-gradient(circle at 50% 35%,${c1}ee,${c2}99 70%,#0008)">${u ? `<img src="${u}" alt="">` : ''}</span>`;
+  return `<span class="spr ${cls}${s.shy ? ' shy' : ''}" style="background:radial-gradient(circle at 50% 35%,${c1}ee,${c2}99 70%,#0008)">${u ? `<img src="${u}" alt="">` : frameSVG(sp)}</span>`;
 }
 export const typeTag = t => `<span class="tag ty" style="background:${TYPE_COL[t]}">${esc(t)}</span>`;
 export const types = sp => SPECIES[sp].ty.map(typeTag).join(' ');
 export const oc = v => v >= 80 ? 'o1' : v >= 70 ? 'o2' : v >= 60 ? 'o3' : v >= 50 ? 'o4' : 'o5';
 export const ovrBox = (v, txt) => `<span class="ovr ${oc(typeof v === 'number' ? v : 55)}">${txt ?? v}</span>`;
-export const money = v => v == null ? '—' : (Math.abs(v) >= 1 ? (Math.round(v * 10) / 10).toLocaleString('it-IT') + ' M' : Math.round(v * 1000).toLocaleString('it-IT') + ' k') + ' ₽';
+export const money = v => v == null ? '—' : (Math.abs(v) >= 1 ? (Math.round(v * 100) / 100).toLocaleString('it-IT') + ' M' : Math.round(v * 1000).toLocaleString('it-IT') + ' mila') + ' ₽';
+// una cifra in milioni letta da un campo con la sua unità (mila ₽ o milioni di ₽)
+export const readMoney = id => Math.max(0, parseFloat(String(document.getElementById(id)?.value || '').replace(',', '.')) || 0) * (document.getElementById(id + 'u')?.value === 'k' ? .001 : 1);
+// campo per una cifra: si sceglie l'unità, così si può offrire anche a migliaia di ₽
+export function mIn(id, label, v) {
+  const k = v < 1;
+  const shown = k ? Math.round(v * 1000) : Math.round(v * 1000) / 1000;
+  return `<label class="f">${label}<span class="mon"><input type="number" id="${id}" step="any" min="0" inputmode="decimal" value="${shown}"><select id="${id}u"><option value="k"${k ? ' selected' : ''}>mila ₽</option><option value="M"${k ? '' : ' selected'}>M ₽</option></select></span></label>`;
+}
 export const stars = n => { const s = Math.max(0, Math.min(5, Math.round(n / 12 * 5 * 2) / 2)); return `<span class="stars" title="Potenziale">${'★'.repeat(Math.floor(s))}${s % 1 ? '½' : ''}<span class="mut">${'☆'.repeat(5 - Math.ceil(s))}</span></span>`; };
 
 // lo stemma del club: scudo con i suoi colori, sei disegni diversi

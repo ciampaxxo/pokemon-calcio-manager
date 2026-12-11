@@ -10,18 +10,20 @@ export const DIV_NAME = ['Prima Divisione', 'Seconda Divisione', 'Terza Division
 export const DIV_Q = [66, 60, 54, 48, 43, 39];
 const DIV_REP = [78, 58, 42, 30, 20, 12];
 
+// città e luoghi delle regioni, con i nomi dei giochi in italiano (Galar, Alola e Paldea li tengono originali)
 export const CITIES = {
-  Kanto: ['Pallet', 'Viridian', 'Pewter', 'Cerulean', 'Vermilion', 'Lavender', 'Celadon', 'Saffron', 'Fuchsia', 'Cinnabar', 'Indigo'],
-  Johto: ['New Bark', 'Cherrygrove', 'Violet', 'Azalea', 'Goldenrod', 'Ecruteak', 'Olivine', 'Cianwood', 'Mahogany', 'Blackthorn'],
-  Hoenn: ['Littleroot', 'Oldale', 'Petalburg', 'Rustboro', 'Dewford', 'Slateport', 'Mauville', 'Verdanturf', 'Fallarbor', 'Lavaridge', 'Fortree', 'Lilycove', 'Mossdeep', 'Sootopolis', 'Pacifidlog', 'Ever Grande'],
-  Sinnoh: ['Twinleaf', 'Sandgem', 'Jubilife', 'Oreburgh', 'Floaroma', 'Eterna', 'Hearthome', 'Solaceon', 'Veilstone', 'Pastoria', 'Celestic', 'Canalave', 'Snowpoint', 'Sunyshore'],
-  Unima: ['Nuvema', 'Accumula', 'Striaton', 'Nacrene', 'Castelia', 'Nimbasa', 'Driftveil', 'Mistralton', 'Icirrus', 'Opelucid', 'Lacunosa', 'Undella', 'Aspertia', 'Virbank', 'Humilau'],
-  Kalos: ['Vaniville', 'Aquacorde', 'Santalune', 'Lumiose', 'Camphrier', 'Ambrette', 'Cyllage', 'Geosenge', 'Shalour', 'Coumarine', 'Laverre', 'Dendemille', 'Anistar', 'Couriway', 'Snowbelle'],
-  Alola: ['Iki', "Hau'oli", 'Heahea', 'Paniola', 'Konikoni', 'Malie', 'Po', 'Tapu', 'Seafolk', 'Hano', 'Aether', 'Poni'],
+  Kanto: ['Biancavilla', 'Smeraldopoli', 'Plumbeopoli', 'Celestopoli', 'Aranciopoli', 'Lavandonia', 'Azzurropoli', 'Zafferanopoli', 'Fucsiapoli', 'Isola Cannella', 'Altopiano Blu', 'Monte Luna', 'Bosco Smeraldo', 'Isole Spumarine'],
+  Johto: ['Borgo Foglianova', 'Fiorpescopoli', 'Violapoli', 'Azalina', 'Fiordoropoli', 'Amarantopoli', 'Olivinopoli', 'Fiorlisopoli', 'Mogania', 'Ebanopoli', 'Monte Argento', "Lago d'Ira", "Rovine d'Alfa", 'Bosco di Lecci'],
+  Hoenn: ['Albanova', 'Solarosa', 'Petalipoli', 'Ferrugipoli', 'Bluruvia', 'Porto Selcepoli', 'Ciclamipoli', 'Brunifoglia', 'Mentania', 'Cuordilava', 'Forestopoli', 'Porto Alghepoli', 'Verdeazzupoli', 'Ceneride', 'Orocea', 'Iridopoli', 'Monte Camino', 'Monte Pira'],
+  Sinnoh: ['Duefoglie', 'Sabbiafine', 'Giubilopoli', 'Mineropoli', 'Giardinfiorito', 'Evopoli', 'Cuoripoli', 'Rupepoli', 'Pratopoli', 'Memoride', 'Canalipoli', 'Nevepoli', 'Arenipoli', 'Monte Corona', 'Lago Verità', 'Lago Valore'],
+  Unima: ['Soffiolieve', 'Quattroventi', 'Levantopoli', 'Zefiropoli', 'Austropoli', 'Sciroccopoli', 'Libecciopoli', 'Ponentopoli', 'Mistralopoli', 'Boreduopoli', 'Spiraria', 'Ondoso', 'Alisopoli'],
+  Kalos: ['Borgo Bozzetto', 'Borgo Acquarello', 'Novartopoli', 'Luminopoli', 'Castel Vanità', 'Petroglifari', 'Cromleburgo', 'Yantaropoli', 'Fluxopoli', 'Romantopoli', 'Frescovilla', 'Altoripoli', 'Batikopoli', 'Fractalopoli'],
+  Alola: ['Iki', "Hau'oli", 'Heahea', 'Paniola', 'Konikoni', 'Malie', 'Po', 'Hano', 'Poni', 'Melemele', 'Akala', "Ula'ula"],
   Galar: ['Postwick', 'Wedgehurst', 'Motostoke', 'Turffield', 'Hulbury', 'Hammerlocke', 'Stow-on-Side', 'Ballonlea', 'Circhester', 'Spikemuth', 'Wyndon', 'Freezington'],
-  Paldea: ['Mesagoza', 'Cabo Poco', 'Los Platos', 'Cortondo', 'Artazon', 'Levincia', 'Cascarrafa', 'Porto Marinada', 'Medali', 'Montenevera', 'Alfornada', 'Zapapico', 'Glaseado']
+  Paldea: ['Mesagoza', 'Cabo Poco', 'Los Platos', 'Cortondo', 'Artazon', 'Levincia', 'Cascarrafa', 'Porto Marinada', 'Medali', 'Montenevera', 'Alfornada', 'Zapapico', 'Glaseado'],
+  Insubria: ['Milano', 'Como', 'Varese', 'Lecco', 'Monza', 'Lugano', 'Bellinzona', 'Locarno', 'Mendrisio', 'Novara', 'Verbania', 'Busto Arsizio', 'Gallarate', 'Legnano', 'Saronno', 'Cantù']
 };
-export const PATTERNS = ['{c} FC', 'Atletico {c}', 'Real {c}', 'Sporting {c}', 'Dinamo {c}', '{c} United', 'Olimpica {c}', 'Racing {c}', '{c} Rovers', 'Inter {c}', 'Union {c}', '{c} City', 'Calcio {c}', 'Vis {c}', 'Virtus {c}', '{c} Wanderers'];
+export const PATTERNS = ['AC {c}', 'Atletico {c}', 'Real {c}', 'Sporting {c}', 'Dinamo {c}', 'US {c}', 'Olimpica {c}', 'Pro {c}', 'Polisportiva {c}', 'Inter {c}', 'Unione {c}', '{c} FC', 'Calcio {c}', 'Vis {c}', 'Virtus {c}', 'Audace {c}'];
 export const COLORS = ['#c8102e', '#0b3d91', '#1d7a3e', '#111111', '#6c2a8c', '#e86f1c', '#f2c230', '#5b9bd5', '#7a1f2b', '#0e7c7b', '#ffffff', '#8a8d91', '#d6336c', '#2f4f4f'];
 const FIRST = ['Ash', 'Brock', 'Misty', 'Gary', 'Erika', 'Koga', 'Blaine', 'Sabrina', 'Bruno', 'Lance', 'Karen', 'Will', 'Clair', 'Jasmine', 'Pryce', 'Morty', 'Chuck', 'Norman', 'Flannery', 'Wallace', 'Winona', 'Roxanne', 'Wattson', 'Sidney', 'Phoebe', 'Drake', 'Glacia', 'Cynthia', 'Roark', 'Gardenia', 'Maylene', 'Fantina', 'Byron', 'Candice', 'Volkner', 'Aaron', 'Bertha', 'Flint', 'Lucian', 'Cheren', 'Roxie', 'Burgh', 'Elesa', 'Clay', 'Skyla', 'Drayden', 'Marlon', 'Viola', 'Grant', 'Korrina', 'Ramos', 'Clemont', 'Valerie', 'Olympia', 'Wulfric', 'Hala', 'Olivia', 'Nanu', 'Hapu', 'Kukui', 'Milo', 'Nessa', 'Kabu', 'Bea', 'Allister', 'Opal', 'Gordie', 'Melony', 'Piers', 'Raihan', 'Leon', 'Katy', 'Brassius', 'Iono', 'Kofu', 'Larry', 'Ryme', 'Tulip', 'Grusha', 'Geeta', 'Rika', 'Poppy', 'Hassel'];
 const LAST = ['Oak', 'Elm', 'Birch', 'Rowan', 'Juniper', 'Sycamore', 'Magnolia', 'Sada', 'Turo', 'Kukui', 'Ivy', 'Willow', 'Cedar', 'Hawthorn', 'Bellis', 'Redwood', 'Holloway', 'Marsh', 'Stone', 'Brook', 'Field', 'Ridge', 'Vale', 'Crest', 'Harbor', 'Glen', 'Moor', 'Ash'];
@@ -72,7 +74,7 @@ export const ovr = p => ovrAt(p, natRole(p));
 export function value(p) {
   const o = ovr(p);
   const af = p.age <= 20 ? 1.6 : p.age <= 23 ? 1.35 : p.age <= 27 ? 1.1 : p.age <= 30 ? .85 : p.age <= 32 ? .55 : .3;
-  const pf = 1 + Math.max(0, p.pot * 3 - trSum(p)) / 60 + (isUnique(p.sp) ? .15 : 0);
+  const pf = 1 + Math.max(0, p.pot * 3 - trSum(p)) / 60 + (isUnique(p.sp) ? .15 : isLimited(p.sp) ? .07 : 0) + (SPECIES[p.sp].shy ? .1 : 0);
   return Math.max(.05, Math.round(Math.pow(Math.max(o - 38, 1) / 10, 2.7) * af * pf * 10) / 10);
 }
 export function askWage(p, rep = 50) {
@@ -105,31 +107,35 @@ function index() {
     IDX.all.push(s.id);
     (IDX.reg[homeOf(s.reg) + '|' + s.role] ||= []).push(s.id);
     (IDX.role[s.role] ||= []).push(s.id);
-    if (!isUnique(s.id)) (IDX.copies[s.role] ||= []).push(s.id);
+    if (!isLimited(s.id)) (IDX.copies[s.role] ||= []).push(s.id);
   }
   return IDX;
 }
 
-// ---------- unicità ----------
-// Ogni forma è un Pokémon a sé. Le forme con BST (Pokémon Essentials) da 400 in su e tutti i leggendari
-// esistono in un solo esemplare al mondo; le forme più deboli possono avere più copie e popolano le divisioni basse.
-export const UNIQUE_BST = 400;
-export const COPY_CAP = 14;
-export const isUnique = sp => !!SPECIES[sp].leg || (SPECIES[sp].bst || 0) >= UNIQUE_BST;
-// con più club servono più giocatori: il tetto di copie delle forme deboli cresce con i posti da riempire
-// (rose, giovanili, svincolati), ruolo per ruolo; le forme uniche restano in un solo esemplare
+// ---------- esemplari per forma ----------
+// Ogni forma è un Pokémon a sé. Leggendari, ultra creature, forme paradosso e versioni shiny esistono in un
+// solo esemplare al mondo; le forme con BST (Pokémon Essentials) da 500 in su in 2, quelle da 400 a 499 in 3.
+// Le forme più deboli hanno più copie, quante ne servono a riempire le rose, e popolano le divisioni basse.
+export const UNIQUE_BST = 400, TWO_BST = 500;
+export const COPY_CAP = 6;
+const fixedCap = s => s.leg || s.px || s.shy ? 1 : (s.bst || 0) >= TWO_BST ? 2 : (s.bst || 0) >= UNIQUE_BST ? 3 : 0;
+// le forme con un numero fisso di esemplari (unici, 2 o 3)
+export const isLimited = sp => fixedCap(SPECIES[sp]) > 0;
+export const isUnique = sp => fixedCap(SPECIES[sp]) === 1;
+// il tetto di copie delle forme deboli si ricava dai posti da riempire (rose, giovanili, svincolati),
+// ruolo per ruolo, tolti gli esemplari delle forme limitate
 let CAPS = null;
 function copyCaps() {
   if (CAPS) return CAPS;
   const I = index(), teams = REGIONS.length * DIVS * TEAMS_PER_DIV;
   CAPS = {};
   for (const r of ROLES) {
-    const u = I.role[r].filter(isUnique).length, c = (I.copies[r] || []).length || 1;
+    const u = I.role[r].reduce((n, id) => n + fixedCap(SPECIES[id]), 0), c = (I.copies[r] || []).length || 1;
     CAPS[r] = Math.max(COPY_CAP, Math.ceil((teams * SQUAD[r] * 2.2 - u) / c));
   }
   return CAPS;
 }
-export const capOf = sp => isUnique(sp) ? 1 : copyCaps()[SPECIES[sp].role];
+export const capOf = sp => fixedCap(SPECIES[sp]) || copyCaps()[SPECIES[sp].role];
 // rosa: al massimo 15 giocatori, al massimo 2 leggendari per club
 export const SQUAD_MAX = 24, SQUAD_MIN = 13, LEG_MAX = 2;
 export const legCount = (W, t) => t.pl.concat(t.yth || []).filter(id => W.players[id] && SPECIES[W.players[id].sp].leg).length;
@@ -161,7 +167,7 @@ export function pickSpecies(role, target, age, reg, C) {
     if (!free(id)) continue;
     const n = C ? C['s' + id] || 0 : 0;
     // le forme uniche ancora libere hanno la precedenza; le copie si spargono
-    const crowd = C ? (isUnique(id) ? -3 : n * .9) : 0;
+    const crowd = C ? (isLimited(id) ? n * 1.5 - 3 : n * .9) : 0;
     const d = Math.abs(roleOvr(SPECIES[id].a, role) * m - target) + crowd + rnd() * 3;
     if (d < bs) { bs = d; best = id; }
   }
@@ -240,7 +246,7 @@ function fillSquads(W) {
     const slots = [];
     for (const t of W.teams) for (let i = 0; i < n; i++) slots.push({ t, i, k: t._q + (i < Math.ceil(n / 2) ? 2 : -2) + gauss() * 3 });
     slots.sort((a, b) => b.k - a.k);
-    const uniq = shuffle(I.role[role].filter(id => isUnique(id)));
+    const uniq = shuffle(I.role[role].filter(isLimited).flatMap(id => Array(fixedCap(SPECIES[id])).fill(id)));
     // una piccola parte delle forme uniche parte dalle giovanili o dagli svincolati
     const spare = uniq.splice(0, Math.round(uniq.length * .1));
     const copies = I.copies[role] || [];
@@ -260,15 +266,15 @@ function fillSquads(W) {
       C['s' + sp] = (C['s' + sp] || 0) + 1;
     }
     spare.forEach((sp, j) => {
-      if (j % 3 === 0) { const p = makePlayer(W, sp, ri(20, 31), { rep: 20 }); W.fa.push(p.id); C['s' + sp] = 1; }
-      else { const r = rebornAsYouth(W, sp); if (r) C['s' + sp] = 1; }
+      if (j % 3 === 0) { const p = makePlayer(W, sp, ri(20, 31), { rep: 20 }); W.fa.push(p.id); C['s' + sp] = (C['s' + sp] || 0) + 1; }
+      else { const r = rebornAsYouth(W, sp); if (r) C['s' + sp] = (C['s' + sp] || 0) + 1; }
     });
   }
 }
 function teamColors() { const c = shuffle(COLORS.slice()); return [c[0], c[1] === c[0] ? c[2] : c[1]]; }
 
 export function makeWorld(seedVal) {
-  const W = { v: 5, spc: {}, seed: seedVal, nextId: 1, season: 1, week: 0, phase: 'pre', players: {}, teams: [], regions: {}, comps: {}, news: [], hist: { champions: [], cups: [], euro: [], types: [], awards: [] }, fa: [], user: null, nat: {}, calendar: [] };
+  const W = { v: 6, spc: {}, seed: seedVal, nextId: 1, season: 1, week: 0, phase: 'pre', players: {}, teams: [], regions: {}, comps: {}, news: [], hist: { champions: [], cups: [], euro: [], types: [], awards: [] }, fa: [], user: null, nat: {}, calendar: [] };
   let tid = 0;
   for (const reg of REGIONS) {
     const cities = Object.keys(HOME).filter(r => HOME[r] === reg).flatMap(r => CITIES[r]);

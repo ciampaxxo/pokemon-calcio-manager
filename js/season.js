@@ -1,6 +1,6 @@
 // Avanzamento della carriera: slot di gioco, effetti settimanali, finanze, dirigenza, mercato, fine stagione.
 import { REGIONS, homeOf, SPECIES, REGION_WEATHER, ATTR, ROLES } from './data.js';
-import { bestFormation, recount, legendaries, rebornAsYouth, isUnique, joinBlock, levelPremium, AI_PREMIUM_MAX, legCount, SQUAD_MAX, SQUAD_MIN, LEG_MAX, DIVS, DIV_NAME, available, slotsOf, autoPick, teamOvr, ovr, ovrAt, natRole, value, askWage, makeYouth, makePlayer, pickSpecies, newStats, trSum, personName, attrs } from './world.js';
+import { bestFormation, recount, legendaries, rebornAsYouth, isUnique, isLimited, capOf, joinBlock, levelPremium, AI_PREMIUM_MAX, legCount, SQUAD_MAX, SQUAD_MIN, LEG_MAX, DIVS, DIV_NAME, available, slotsOf, autoPick, teamOvr, ovr, ovrAt, natRole, value, askWage, makeYouth, makePlayer, pickSpecies, newStats, trSum, personName, attrs } from './world.js';
 import { Match, shootout, pname } from './engine.js';
 import { buildCalendar, setupComps, computeQual, fixturesFor, record, needsShootout, afterSlot, setupTypeCup, team, leagueId, cupId, CL, EL, TC, COMP_NAME, sortTable, compWinner, compRunnerUp, windowOpen, slotLabel, playoffId } from './comps.js';
 import { rnd, ri, pick, chance, clamp, shuffle, gauss } from './rng.js';
@@ -66,7 +66,7 @@ export const courseWeeks = st => 4 + st * 2;
 export function makeStaff(role, st) {
   return { n: personName(), role, st, spec: SPEC[role].length ? pick(SPEC[role]) : null, w: staffWage(st) };
 }
-export const money = v => (Math.abs(v) >= 1 ? (Math.round(v * 10) / 10).toLocaleString('it-IT') + ' M ₽' : Math.round(v * 1000).toLocaleString('it-IT') + ' mila ₽');
+export const money = v => (Math.abs(v) >= 1 ? (Math.round(v * 100) / 100).toLocaleString('it-IT') + ' M ₽' : Math.round(v * 1000).toLocaleString('it-IT') + ' mila ₽');
 
 // ---------- posta e notizie ----------
 export function msg(W, k, t, b, act, key) {
@@ -795,11 +795,11 @@ export function endSeason(W) {
   if (u && userTeam(W)) msg(W, 'board', `Fine della stagione ${W.season}`, `${u.n} chiude ${sum.user.pos}° in ${DIV_NAME[sum.user.obj ? u.div : 0]}. Obiettivo (${W.user.obj.txt}) ${sum.user.ok ? 'raggiunto' : 'mancato'}.`);
   // i Pokémon unici ritirati quest'anno rinascono nelle giovanili: la specie non sparisce dal mondo
   const C2 = recount(W);
-  for (const sp of [...new Set(W.reborn || [])]) {
-    if (C2['s' + sp]) continue;
+  for (const sp of W.reborn || []) {
+    if ((C2['s' + sp] || 0) >= capOf(sp)) continue;
     const r = rebornAsYouth(W, sp); if (!r) continue;
-    C2['s' + sp] = 1;
-    if (r.t.mgr && r.t.mgr.user) msg(W, 'youth', `Un ritorno nelle giovanili: ${SPECIES[sp].n}`, `Un giovane ${SPECIES[sp].n} (${r.p.age} anni) è entrato nel tuo settore giovanile, dopo il ritiro dell'unico esemplare in attività.`);
+    C2['s' + sp] = (C2['s' + sp] || 0) + 1;
+    if (r.t.mgr && r.t.mgr.user) msg(W, 'youth', `Un ritorno nelle giovanili: ${SPECIES[sp].n}`, `Un giovane ${SPECIES[sp].n} (${r.p.age} anni) è entrato nel tuo settore giovanile, dopo il ritiro di un esemplare in attività.`);
   }
   W.reborn = [];
   W.summary = sum;
@@ -812,6 +812,6 @@ function retirePlayer(W, p) {
   if (t) { t.pl = t.pl.filter(x => x !== p.id); t.yth = (t.yth || []).filter(x => x !== p.id); t.xi = t.xi.map(x => x === p.id ? null : x); t.bench = t.bench.filter(x => x !== p.id); }
   W.fa = W.fa.filter(x => x !== p.id);
   p.retired = 1; p.team = -2;
-  if (isUnique(p.sp) && !SPECIES[p.sp].leg) (W.reborn ||= []).push(p.sp);
+  if (isLimited(p.sp) && !SPECIES[p.sp].leg) (W.reborn ||= []).push(p.sp);
 }
 export { slotLabel, windowOpen };

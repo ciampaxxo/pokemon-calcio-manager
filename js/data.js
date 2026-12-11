@@ -2,8 +2,9 @@
 // Le statistiche di ogni specie sono [Forza, Destrezza, Vitalità, Speciale, Intuito] + PS.
 
 // le regioni con un campionato; le specie delle altre regioni giocano nel campionato "di casa" più vicino
-// nove campionati regionali: ogni specie gioca soprattutto nella sua regione
-export const ALL_REGIONS = ['Kanto', 'Johto', 'Hoenn', 'Sinnoh', 'Unima', 'Kalos', 'Alola', 'Galar', 'Paldea'];
+// dieci campionati regionali: ogni specie gioca soprattutto nella sua regione; l'Insubria non ha Pokémon
+// propri e accoglie specie di tutte le regioni
+export const ALL_REGIONS = ['Kanto', 'Johto', 'Hoenn', 'Sinnoh', 'Unima', 'Kalos', 'Alola', 'Galar', 'Paldea', 'Insubria'];
 export const REGIONS = ALL_REGIONS;
 export const HOME = Object.fromEntries(ALL_REGIONS.map(r => [r, r]));
 export const homeOf = reg => HOME[reg] || reg;
@@ -58,7 +59,7 @@ export const REGION_WEATHER = {
   Hoenn: ['sole', 'pioggia', 'pioggia', 'sabbia', 'sereno'], Sinnoh: ['neve', 'neve', 'sereno', 'nebbia'],
   Unima: ['sereno', 'sabbia', 'pioggia', 'sole'], Kalos: ['sereno', 'sole', 'nebbia', 'pioggia'],
   Alola: ['sole', 'sole', 'sereno', 'pioggia'], Galar: ['pioggia', 'pioggia', 'nebbia', 'neve', 'sereno'],
-  Paldea: ['sole', 'sereno', 'sabbia', 'neve']
+  Paldea: ['sole', 'sereno', 'sabbia', 'neve'], Insubria: ['nebbia', 'nebbia', 'pioggia', 'sereno', 'neve']
 };
 
 // Ruoli in campo
@@ -107,6 +108,9 @@ export const FORMATIONS = {
   '4-3-1-2': [['POR', 50, 4], ['TER', 12, 24], ['DC', 37, 20], ['DC', 63, 20], ['TER', 88, 24], ['CC', 26, 48], ['MED', 50, 42], ['CC', 74, 48], ['TRQ', 50, 64], ['ATT', 37, 84], ['ATT', 63, 84]]
 };
 
+// forme paradosso (Scarlatto e Violetto): non leggendarie, ma in un solo esemplare come i leggendari
+export const PARADOX = new Set([984, 985, 986, 987, 988, 989, 990, 991, 992, 993, 994, 995, 1005, 1006, 1009, 1010, 1020, 1021, 1022, 1023]);
+export const SHINY_BONUS = 2;
 // Specie: attributi derivati e ruolo naturale (bilanciato sulle quote di ROLE_SHARE)
 export let SPECIES = [];
 export let SPRITES = {};
@@ -180,12 +184,27 @@ export function initSpecies(list, sprites) {
     const order = ROLES.filter(r => r !== p.role && r !== 'POR' && p.role !== 'POR').sort((x, y) => z[p.id][y] - z[p.id][x]);
     p.role2 = order[0] || null;
     p.pow = Math.round(ATTR.reduce((s, k) => s + p.a[k], 0) / ATTR.length);
+    if (PARADOX.has(p.num)) p.px = 1;
+  }
+  // le versioni shiny: una forma in più per ogni Pokémon, in un solo esemplare e un po' più forte
+  // (attributi +SHINY_BONUS); stanno dopo le forme normali, così gli indici di queste non cambiano
+  const n = SPECIES.length;
+  for (let i = 0; i < n; i++) {
+    const b = SPECIES[i];
+    const a = Object.fromEntries(ATTR.map(k => [k, Math.min(99, b.a[k] + SHINY_BONUS)]));
+    SPECIES.push({ ...b, id: n + i, n: b.n + ' ★', shy: 1, base: i, a, evo: (b.evo || []).map(e => e + n), fa: b.fs || b.fa, fp: b.fs ? 'shiny' : 'atlas', fs: null, pow: Math.round(ATTR.reduce((s, k) => s + a[k], 0) / ATTR.length) });
   }
   return SPECIES;
 }
 const avg = a => ATTR.reduce((s, k) => s + a[k], 0) / ATTR.length;
 
+// fotogramma frontale dello sprite Followers: per le shiny fa da ritratto (non c'è l'icona piccola)
+export function frameSVG(sp) {
+  const s = SPECIES[sp], fa = s && s.fa; if (!fa) return '';
+  const f = fa[3] / 4;
+  return `<svg viewBox="${fa[1]} ${fa[2] + f * .08} ${f} ${f * .84}" preserveAspectRatio="xMidYMid meet"><image href="data/followers/${s.fp || 'atlas'}${fa[0]}.png" width="2048" height="2048" preserveAspectRatio="xMinYMin meet" style="image-rendering:pixelated"/></svg>`;
+}
 export function spriteURL(sp) {
-  const s = SPECIES[sp]; const b = s && SPRITES[s.k];
+  const s = SPECIES[sp]; const b = s && !s.shy && SPRITES[s.k];
   return b ? 'data:image/webp;base64,' + b : '';
 }

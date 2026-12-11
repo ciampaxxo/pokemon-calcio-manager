@@ -19,7 +19,8 @@ export const dayName = (W, d) => d - now(W) === 0 ? 'oggi' : d - now(W) === 1 ? 
 // valore per chi incassa: le rate valgono un po' meno di un pagamento subito
 export const INST = { 1: 1, 2: .94, 3: .88 };
 export const SELL_ON = [0, 10, 15, 20, 25, 30];
-const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
+// cifre arrotondate a 10 mila ₽ (trasferimenti) e a mille ₽ (stipendi)
+const r1 = v => Math.round(v * 100) / 100, r2 = v => Math.round(v * 1000) / 1000;
 const pn = (W, id) => pname(W, id);
 const lastWeekOfWindow = W => { W.week++; const o = windowOpen(W); W.week--; return !o; };
 

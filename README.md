@@ -5,11 +5,13 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
 ## Modalità
 
 **Carriera (principale)**
-- 9 campionati regionali (Kanto, Johto, Hoenn, Sinnoh, Unima, Kalos, Alola, Galar, Paldea), ognuno con 4 divisioni da 10 squadre: 360 club. Le rose partono da 15 giocatori e possono arrivare a 24 (minimo 13, con almeno 2 portieri, 4 difensori, 4 centrocampisti e 2 attaccanti).
-  Ogni Pokémon nasce e gioca soprattutto nel campionato della sua regione.
-- Ogni forma è un Pokémon a sé e non ci sono evoluzioni. Le forme con BST di almeno 400 (statistiche di Pokémon Essentials) sono uniche: un solo esemplare al mondo. Quando uno di loro si ritira, la stessa specie torna da giovanissima nelle giovanili di un club.
-  Le forme più deboli (BST sotto 400) hanno più copie e popolano soprattutto le divisioni inferiori. Il numero massimo di copie cresce con il numero di club, così tutte le rose si riempiono anche con 9 campionati.
-- Anche i leggendari sono unici, e ogni club ne può avere al massimo 2. All'inizio ce n'è circa uno ogni quattro club; gli altri possono comparire negli anni nelle giovanili.
+- 10 campionati regionali (Kanto, Johto, Hoenn, Sinnoh, Unima, Kalos, Alola, Galar, Paldea e Insubria), ognuno con 4 divisioni da 10 squadre: 400 club. I club portano i nomi italiani delle città e dei luoghi della loro regione; l'Insubria ha città reali (Milano, Como, Varese, Lugano…). Le rose partono da 15 giocatori e possono arrivare a 24 (minimo 13, con almeno 2 portieri, 4 difensori, 4 centrocampisti e 2 attaccanti).
+  Ogni Pokémon nasce e gioca soprattutto nel campionato della sua regione; l'Insubria non ha Pokémon propri e li prende da tutte le regioni.
+- Ogni forma è un Pokémon a sé e non ci sono evoluzioni. Gli esemplari per forma dipendono dal BST (statistiche di Pokémon Essentials): da 500 in su ne esistono 2, da 400 a 499 ne esistono 3. Quando uno di loro si ritira, la stessa specie torna da giovanissima nelle giovanili di un club.
+  Le forme più deboli (BST sotto 400) hanno più copie, quante ne servono a riempire le rose, e popolano soprattutto le divisioni inferiori.
+- Leggendari, ultra creature e forme paradosso esistono in un solo esemplare.
+- Ogni Pokémon ha anche la sua versione **shiny**: un solo esemplare al mondo, un po' più forte della forma normale (circa 4 punti di valutazione), con i suoi sprite. `tools/build-shiny.py` crea gli atlanti `data/followers/shinyN.png` dalla cartella «Followers shiny» di Essentials.
+- Ogni club può avere al massimo 2 leggendari. All'inizio ce n'è circa uno ogni quattro club; gli altri possono comparire negli anni nelle giovanili.
 - Ogni stagione si giocano:
   - 18 giornate di campionato: l'ultima retrocede e la prima della divisione sotto sale; la penultima e la seconda della divisione sotto si giocano uno spareggio di andata e ritorno;
   - le coppe nazionali alla Copa del Rey: tutti i 40 club della regione, gare secche, sorteggio libero fra le divisioni, in casa la squadra di divisione più bassa (turno preliminare fra le 16 più deboli, poi sedicesimi);
@@ -38,6 +40,8 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
 - **Premi e contributi**: a inizio stagione la società versa un contributo che cresce con la divisione e con il piazzamento dell'anno prima; a fine campionato si incassano i premi per la posizione, un bonus per la promozione o un paracadute per la retrocessione; le coppe pagano ogni turno superato, l'accesso e le vittorie nei gironi europei e anche il finalista sconfitto. Tutte le cifre sono nella pagina Finanze.
 - **Conti in rosso**: un saldo negativo costa interessi ogni settimana e fa perdere fiducia alla dirigenza; un buco più grande di un anno di entrate costa la panchina.
 - **Prestito bancario**: per uscire dal rosso o finanziare i lavori, da restituire in una stagione con l'8% di interessi.
+- **Calendario** della stagione mese per mese, con la data di oggi: competizioni, finestre di mercato, avversari e risultati.
+- **Note di aggiornamento** nel menu principale e nelle impostazioni (`js/patchnotes.js`).
 - **Amichevoli di precampionato** organizzate dall'allenatore, e una segnalazione quando nelle giovanili arriva un possibile fenomeno.
 - **Strutture.** Ogni club ha sei strutture, dal livello 1 al 5:
 

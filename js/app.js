@@ -2,12 +2,13 @@
 import { initSpecies, SPECIES, REGIONS, spriteURL, HOME, homeOf } from './data.js';
 import { seed, rnd } from './rng.js';
 import { makeWorld, teamOvr, DIV_NAME, DIVS, CITIES, COLORS, PATTERNS, weakestLast, foundClub } from './world.js';
-import { team, slotLabel, windowOpen, leagueId, sortTable } from './comps.js';
+import { team, slotLabel, windowOpen, leagueId, sortTable, todayText } from './comps.js';
 import { startCareer, prepareSlot, runSlot, newSeason, userTeam, slotCode } from './season.js';
 import * as store from './store.js';
 import { esc, crest, kit, CREST_SHAPE_NAME, CREST_PAT_NAME, CREST_SYM, KIT_NAME, money, modal, closeModal, toast, sprite, tName, boardName } from './ui.js';
 import { SCREENS, A, NAV, unreadCount } from './screens.js';
 import './dealui.js';
+import { showNotes, VERSION, PATCH_NOTES } from './patchnotes.js';
 import { advance, DAYS, MATCH_DAY, waitingYou } from './deals.js';
 import { liveView, startLive } from './live.js';
 import { draftView } from './draftui.js';
@@ -44,11 +45,12 @@ function titleView() {
   return `<div class="title"><div class="box">
     <div class="logo">Pokémon<span>Calcio Manager</span></div>
     <div class="parade">${parade.map(id => spriteURL(id) ? `<img src="${spriteURL(id)}" alt="" style="image-rendering:pixelated">` : '').join('')}</div>
-    <p class="mut" style="margin:0;max-width:60ch">Quattro campionati regionali (Kanto, Hoenn, Sinnoh e Galar), quattro divisioni ciascuno, 160 club e rose da 15. Ogni forma con BST da 400 in su esiste in un solo esemplare. Coppe nazionali aperte a tutti, Lega dei Campioni, Coppa delle Regioni e la Coppa dei Tipi fra nazionali. Prendi una panchina e porta la tua squadra in cima.</p>
+    <p class="mut" style="margin:0;max-width:60ch">Dieci campionati regionali, dalle regioni dei giochi fino all’Insubria, quattro divisioni ciascuno e 400 club. Leggendari, forme paradosso e shiny esistono in un solo esemplare, le forme forti in 2 o 3. Coppe nazionali aperte a tutti, Lega dei Campioni, Coppa delle Regioni e la Coppa dei Tipi fra nazionali. Prendi una panchina e porta la tua squadra in cima.</p>
     <div class="menu">
       <button class="btn pri" data-act="newCareer">Nuova carriera<small>Modalità manageriale</small></button>
       <button class="btn" data-act="goDraft">Draft<small>Indovina il ruolo di ogni Pokémon</small></button>
       <label class="btn">Importa file<small>Salvataggio esportato</small><input type="file" accept=".json,.txt,application/json" data-ch="importFile" hidden></label>
+      <button class="btn" data-act="notes">Note di aggiornamento<small>Versione ${VERSION}: ${esc(PATCH_NOTES[0].t)}</small></button>
       ${installPrompt ? '<button class="btn" data-act="install">Installa l’app<small>Sulla schermata Home, anche offline</small></button>' : ''}
     </div>
     <div><h3 style="margin-bottom:8px">Carriere salvate</h3><div class="saves" id="saves"><p class="mut">Cerco i salvataggi…</p></div></div>
@@ -62,6 +64,7 @@ async function fillSaves() {
   } catch { el.innerHTML = '<p class="mut">Questo browser non consente di salvare: potrai comunque esportare la carriera dalle impostazioni.</p>'; }
 }
 A.newCareer = () => { G.wiz = { step: 1, mode: 'pick', name: 'Allenatore', reg: 'Galar', div: 2, team: null, seed: Math.floor(Math.random() * 1e9), f: null }; G.scr = 'wizard'; render(); };
+A.notes = () => showNotes();
 A.goDraft = () => { G.scr = 'draft'; G.draft = null; render(); };
 A.toTitle = () => { stopLive(); G.scr = 'title'; G.W = null; location.hash = ''; render(); };
 A.loadSave = async el => {
@@ -141,7 +144,9 @@ const mascots = {};
 function mascotsOf(reg) {
   if (mascots[reg]) return mascots[reg];
   const seen = new Set(), out = [];
-  SPECIES.forEach((s, i) => { if (homeOf(s.reg) === reg && !seen.has(s.n)) { seen.add(s.n); out.push(i); } });
+  // l'Insubria non ha Pokémon propri: come mascotte va bene qualsiasi specie
+  const any = !SPECIES.some(s => homeOf(s.reg) === reg);
+  SPECIES.forEach((s, i) => { if (!s.shy && (any || homeOf(s.reg) === reg) && !seen.has(s.n)) { seen.add(s.n); out.push(i); } });
   return mascots[reg] = out.sort((a, b) => SPECIES[a].n.localeCompare(SPECIES[b].n));
 }
 function newFounder(reg) {
@@ -239,7 +244,7 @@ function shellView() {
   return `<div class="shell">
     <header class="top">
       <div class="club">${u ? crest(u, 34) : ''}<div><b>${u ? esc(u.n) : 'Senza squadra'}</b><div class="mut" style="font-size:13px">${esc(W.user.name)}${u ? ` · ${DIV_NAME[u.div]} di ${u.reg} · ${money(u.bal)}` : ''}</div></div></div>
-      <div class="when">Stagione ${W.season}<b>${esc(when)}</b>${windowOpen(W) && W.phase !== 'end' ? `<span class="acc">Mercato aperto · ${DAYS[W.day || 0]}${(W.day || 0) >= MATCH_DAY ? ' (si gioca)' : ''}</span>` : ''}</div>
+      <div class="when">Stagione ${W.season} · <span data-act="nav" data-v="calendario" style="cursor:pointer;text-decoration:underline dotted">${esc(todayText(W))}</span><b>${esc(when)}</b>${windowOpen(W) && W.phase !== 'end' ? `<span class="acc">Mercato aperto · ${DAYS[W.day || 0]}${(W.day || 0) >= MATCH_DAY ? ' (si gioca)' : ''}</span>` : ''}</div>
       ${u && windowOpen(W) && W.phase !== 'end' && (W.day || 0) < MATCH_DAY ? '<button class="btn day" data-act="day" title="Fa passare un solo giorno">Un giorno ▸</button>' : ''}
       <button class="btn pri cont" data-act="cont">${W.phase === 'end' ? 'Nuova stagione' : 'Continua ▸'}</button>
     </header>

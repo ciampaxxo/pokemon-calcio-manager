@@ -123,6 +123,7 @@ th[data-sort]{cursor:pointer}th[data-sort]:hover{color:var(--ink)}
 .spr{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;overflow:hidden}
 .spr img{width:118%;height:118%;image-rendering:pixelated;object-fit:contain}
 .spr.big img,.spr.mid img{width:100%;height:100%}
+.spr svg{width:100%;height:100%;overflow:hidden}.spr.shy{box-shadow:0 0 0 2px #ffd400,0 0 8px #ffd40088}
 .spr.big{width:132px;height:132px}.spr.mid{width:58px;height:58px}
 .ovr{display:inline-block;min-width:34px;text-align:center;font:700 16px/24px var(--hd);border-radius:5px;padding:0 4px;color:#111}
 .o1{background:#5ee08a}.o2{background:#c4e35a}.o3{background:#f5c400}.o4{background:#f08a3a}.o5{background:#b8b8c0}
@@ -147,6 +148,7 @@ th[data-sort]{cursor:pointer}th[data-sort]:hover{color:var(--ink)}
 .modal{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:50;padding:12px}
 .modal .in{background:var(--p1);border:1px solid var(--ln);border-radius:12px;width:min(100%,860px);max-height:92vh;overflow:auto;padding:20px;display:grid;gap:14px;position:relative}
 .modal .x{position:absolute;top:10px;right:10px}
+.modal h2:first-of-type{padding-right:44px}
 .attr{display:grid;grid-template-columns:90px 1fr 30px;gap:8px;align-items:center;font-size:14px}
 .roles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .roles div{background:var(--p2);border-radius:6px;padding:6px;text-align:center;font:600 13px var(--hd)}
@@ -159,7 +161,8 @@ th[data-sort]{cursor:pointer}th[data-sort]:hover{color:var(--ink)}
 .mi{padding:10px 12px;border-bottom:1px solid var(--ln);cursor:pointer;display:grid;gap:2px}
 .mi:hover{background:var(--p2)}.mi.on{background:var(--p3)}.mi.unread b{color:var(--acc)}
 .mi small{color:var(--mut)}
-@media(max-width:700px){.inbox{grid-template-columns:minmax(0,1fr)}}
+/* su telefono il messaggio aperto (con i suoi pulsanti) sta sopra l'elenco, che scorre da solo */
+@media(max-width:700px){.inbox{grid-template-columns:minmax(0,1fr)}.inbox>.card{order:-1}.mlist{max-height:45vh}}
 .news{display:grid;gap:6px}.news div{padding:6px 10px;background:var(--p1);border-left:3px solid var(--ln);border-radius:4px;font-size:14px}
 .news div.mine{border-left-color:var(--acc)}.news div.transfer{border-left-color:#4aa3ff}.news div.mgr{border-left-color:var(--bad)}.news div.evo{border-left-color:#c77dff}
 
@@ -216,3 +219,17 @@ ul.dem li.good{color:var(--good,#6c6)} ul.dem li.bad{color:var(--bad,#e66)}
 .top .day{white-space:nowrap}
 @media (max-width:700px){.dl{grid-template-columns:1fr}.dl.sys{grid-template-columns:1fr}.top .day{font-size:13px;padding:6px 8px}}
 @media (max-width:700px){.dsp{display:none}}
+
+/* cifra con unità */
+.mon{display:flex;gap:4px}.mon input{flex:1;min-width:0}.mon select{flex:none;width:auto}
+
+/* calendario della stagione */
+.cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:8px 0}
+.cal .mo h4{margin:0 0 4px;text-transform:capitalize}
+.cal .wks{display:flex;flex-wrap:wrap;gap:4px}
+.wk{width:46px;min-height:52px;border-radius:6px;padding:3px;display:grid;align-content:start;justify-items:center;gap:1px;background:var(--p2);border:2px solid transparent;font-size:12px;line-height:1.15}
+.wk b{font-size:12px}.wk small{font-size:11px;color:#fffc}.wk .op{font-weight:700}
+.wk.k-pre{background:#3d4a5c}.wk.k-lg{background:#245c3a}.wk.k-cup{background:#7a5a12}.wk.k-eu{background:#1f4f8a}.wk.k-po{background:#7a2335}.wk.k-tc{background:#5b2f7a}
+.wk.mkt{box-shadow:inset 0 -4px 0 #ffd400}.wk.done{opacity:.55}.wk.now{border-color:#fff;opacity:1}
+.legend{gap:12px;font-size:13px;flex-wrap:wrap}.legend span{display:inline-flex;align-items:center;gap:5px}.legend .wk{width:16px;min-height:16px;padding:0;display:inline-block}
+.pnotes{display:grid;gap:12px;max-height:65vh;overflow:auto}.pn-v h4{margin:0 0 4px;text-transform:none}.pn-v ul{margin:0;padding-left:20px;display:grid;gap:4px}

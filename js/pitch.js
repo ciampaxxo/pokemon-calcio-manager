@@ -8,9 +8,10 @@ import { SPECIES } from './data.js';
 const IMG = {};
 // fa = [atlante, x, y, lato del foglio nell'atlante, lato originale]
 function sheet(sp) {
-  const fa = SPECIES[sp].fa; if (!fa) return null;
-  if (!IMG[fa[0]]) { const i = new Image(); i.src = `data/followers/atlas${fa[0]}.png`; IMG[fa[0]] = i; }
-  const i = IMG[fa[0]];
+  const s = SPECIES[sp], fa = s.fa; if (!fa) return null;
+  const key = (s.fp || 'atlas') + fa[0];
+  if (!IMG[key]) { const i = new Image(); i.src = `data/followers/${key}.png`; IMG[key] = i; }
+  const i = IMG[key];
   return i.complete && i.naturalWidth ? { i, fa } : null;
 }
 // avanzamento della squadra in possesso e arretramento di chi difende, per zona del pallone
