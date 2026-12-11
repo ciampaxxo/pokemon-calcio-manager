@@ -7,6 +7,7 @@ export const PATCH_NOTES = [
     'Menu diviso in gruppi con icone (Ufficio, Squadra, Stagione, Mercato, Società, Gioco). Sul telefono, in alto, le schede del gruppo per passare da una sezione all\'altra; il menu «Altro» è diviso per gruppi.',
     'Tattiche: trascina un giocatore su un altro per scambiarli, o dall\'elenco al campo con la maniglia ⠿. Funziona anche con il dito.',
     'L\'analisi del dopo partita ora funziona anche dopo le partite giocate in diretta (prima risultava vuota).',
+    'Aggiornamenti: il codice del gioco ora si scarica sempre fresco quando c\'è rete (prima poteva restare la versione vecchia salvata nel dispositivo). Se arriva una versione nuova a gioco aperto compare «Aggiornamento pronto».',
     'La formazione non viene più rifatta a inizio stagione: resta la tua, il vice sostituisce solo chi non c\'è più o non è disponibile.',
     'Trattative: club e giocatori si avvicinano alla tua offerta a ogni giro, di più se rilanci davvero; sotto la richiesta minima c\'è un margine nascosto (club con pochi soldi, giocatore scontento, contratto in scadenza). Un rilancio di almeno un quarto della distanza non consuma pazienza.',
     'Quando vendi, il club acquirente alza sempre un po\' l\'offerta, arriva al suo massimo se sei vicino e a volte fa uno sforzo finale.'

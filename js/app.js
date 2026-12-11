@@ -368,6 +368,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { const el = e.target.closest('[data-ch]'); if (el && A[el.dataset.ch]) setTimeout(() => A[el.dataset.ch](el, e), 0); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 A.close = () => closeModal();
+A.reloadApp = async () => { await autosave(); location.reload(); };
 window.addEventListener('hashchange', () => {
   const h = location.hash.slice(1);
   if (G.scr === 'game' && h && SCREENS[h] && h !== G.view) { G.view = h; render(); }
@@ -379,6 +380,13 @@ window.addEventListener('appinstalled', () => { installPrompt = null; toast('App
 A.install = async () => { if (!installPrompt) return; installPrompt.prompt(); await installPrompt.userChoice.catch(() => null); installPrompt = null; render(); };
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('sw.js').catch(() => { /* ospitato dove i service worker non sono permessi */ });
+  // arriva una versione nuova mentre il gioco è aperto: dalla schermata iniziale si ricarica subito, in partita si avvisa
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had) return;
+    if (G.scr === 'title') { location.reload(); return; }
+    modal(`<h3>Aggiornamento pronto</h3><p>È arrivata una nuova versione del gioco. Ricarica per usarla: la carriera è già salvata.</p><div class="row"><button class="btn pri" data-act="reloadApp">Ricarica</button><button class="btn" data-act="close">Più tardi</button></div>`);
+  });
 }
 // chiede al browser di non cancellare i salvataggi quando lo spazio scarseggia
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });

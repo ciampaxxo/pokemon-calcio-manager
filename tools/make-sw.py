@@ -11,11 +11,12 @@ h = hashlib.sha256()
 for f in files[1:]: h.update(open(os.path.join(ROOT, f), 'rb').read())
 ver = h.hexdigest()[:12]
 sw = f"""// Generato da tools/make-sw.py: non modificarlo a mano.
-// Prima la rete per la pagina (così gli aggiornamenti arrivano), la cache per tutto il resto; offline tutto dalla cache.
+// Prima la rete per la pagina e il codice (così gli aggiornamenti arrivano), la cache per immagini e dati; offline tutto dalla cache.
 const CACHE = 'pcm-{ver}';
 const FILES = {json.dumps(files, indent=0)};
 self.addEventListener('install', e => {{
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' scavalca la cache HTTP del browser, che potrebbe ridare i file della versione precedente
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, {{ cache: 'reload' }})))).then(() => self.skipWaiting()));
 }});
 self.addEventListener('activate', e => {{
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('pcm-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -32,6 +33,11 @@ self.addEventListener('fetch', e => {{
   if (url.origin !== location.origin) return;
   if (req.mode === 'navigate') {{
     e.respondWith(fetch(req).catch(() => caches.match('index.html')));
+    return;
+  }}
+  // il codice (js, css) prima dalla rete: così un aggiornamento si vede subito e non si mescolano versioni
+  if (/\\.(js|css)$/.test(url.pathname)) {{
+    e.respondWith(fetch(req, {{ cache: 'no-cache' }}).then(res => {{ if (res.ok) {{ const cp = res.clone(); caches.open(CACHE).then(c => c.put(req, cp)); }} return res; }}).catch(() => caches.match(req, {{ ignoreSearch: true }})));
     return;
   }}
   e.respondWith(caches.match(req, {{ ignoreSearch: true }}).then(r => r || fetch(req)));

@@ -6,7 +6,7 @@ import { team, leagueId, cupId, playoffId, CL, EL, TC, sortTable, fixturesFor, s
 import { userTeam, slotCode, FOCUS, INTENSITY, STAFF_ROLES, makeStaff, evaluateBid, wageAsk, counterBid, moveTo, release, acceptBid, takeJob, applyJob, msg, news, sellerMin, fixXI, assignNumbers, TV, sack, PRIZE_POS, CUP_PRIZE, CUP_RUNNER, EURO_PRIZE, EURO_RUNNER, BOARD, PROMO_BONUS, boardGrant, courseCost, courseWeeks } from './season.js';
 import { notesHTML } from './patchnotes.js';
 import { analysisView } from './analysis.js';
-import { esc, kit, sprite, types, typeTag, ovrBox, ovrShown, potShown, money, stars, crest, tLink, tName, know, roleTag, status, bar, fitCol, modal, closeModal, toast, pName, spName, mIn, readMoney, icon } from './ui.js';
+import { esc, kit, sprite, types, typeTag, ovrBox, ovrShown, potShown, money, stars, crest, tLink, tName, know, roleTag, status, bar, fitCol, modal, closeModal, toast, pName, spName, mIn, readMoney, icon, boardName } from './ui.js';
 import { pack } from './store.js';
 import { evaluateLoan, loanMove, acceptLoan, budgetCheck, shiftBudget, wageBill, incomeYear, canLose, logTx, transfer } from './market.js';
 import { FAC, FAC_KEYS, CAP, facCost, facWeeks, facUpkeep, upkeepYear, canBuild, startProj, merchYear, seats } from './facilities.js';
@@ -80,7 +80,7 @@ SCREENS.home = g => {
     const dd = weekDate(Wd.season, f.w, 6);
     return `<div class="fx"><span class="fd"><b>${dd.getUTCDate()}</b> ${MONTHS[dd.getUTCMonth()].slice(0, 3)}</span>${crest(team(Wd, op), 26)}<span class="fo"><b>${esc(tName(Wd, op))}</b> <span class="mut">${f.h === u.id ? 'casa' : 'trasferta'}</span><small class="mut">${esc((Wd.comps[f.c]?.n || 'Amichevole'))}</small></span></div>`;
   }).join('')}</div>` : '<p class="mut">Nessuna partita in programma per ora.</p>'}<button class="btn sm ghost" data-act="nav" data-v="calendario" style="margin-top:8px">${icon('calendario')} Calendario</button></div>
-    ${la ? `<div class="card"><h3>Ultima partita</h3><div class="board sm"><div class="tm">${crest(team(Wd, la.h), 32)}${esc(tName(Wd, la.h))}</div><div class="sc">${la.hg}-${la.ag}</div><div class="tm r">${esc(tName(Wd, la.a))}${crest(team(Wd, la.a), 32)}</div></div><p class="mut" style="margin:6px 0">${esc(la.cn)}${la.pen ? ` · rigori ${la.pen[0]}-${la.pen[1]}` : ''}</p><button class="btn" data-act="lastAn">Analisi della partita</button></div>` : ''}
+    ${la ? `<div class="card"><h3>Ultima partita</h3><div class="board sm"><div class="tm">${crest(team(Wd, la.h), 32)}${boardName(team(Wd, la.h))}</div><div class="sc">${la.hg}-${la.ag}</div><div class="tm r">${boardName(team(Wd, la.a))}${crest(team(Wd, la.a), 32)}</div></div><p class="mut" style="margin:6px 0">${esc(la.cn)}${la.pen ? ` · rigori ${la.pen[0]}-${la.pen[1]}` : ''}</p><button class="btn" data-act="lastAn">Analisi della partita</button></div>` : ''}
     <div class="card"><h3>${esc(L.n)}</h3>${leagueTable(Wd, L, near, true)}<button class="btn sm ghost" data-act="nav" data-v="competizioni" data-arg="${L.id}" style="margin-top:8px">Classifica completa</button></div>
     <div class="card"><h3>Dirigenza</h3><p style="margin:0 0 6px">Obiettivo: <b>${esc(Wd.user.obj?.txt || '—')}</b></p>
       <div class="row sp"><span class="mut">Fiducia</span><b class="${conf >= 60 ? 'good' : conf >= 30 ? 'midc' : 'bad'}">${Math.round(conf)}%</b></div>${bar(conf, 100, conf >= 60 ? 'var(--good)' : conf >= 30 ? 'var(--mid)' : 'var(--bad)')}
