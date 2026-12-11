@@ -102,17 +102,36 @@ function clubReply(W, d) {
   if (p.team !== t.id) return close(W, d, 'dead', `${pn(W, p.id)} non è più di ${t.n}.`);
   const V = offerValue(W, d, o), R = d.res;
   d.wait = 'you'; d.exp = now(W) + 4;
-  if (V >= R) return agreeClub(W, d, o, `${t.n} accetta: ${describe(W, o)}.`);
-  if (V < R * .5) d.pat -= 2; else d.pat -= 1;
+  // sotto il minimo dichiarato c'è un margine nascosto: più ampio se il club ha bisogno di soldi,
+  // se il giocatore vuole partire o se il contratto sta per scadere. Si concede solo dopo almeno un giro.
+  if (d.floor == null) d.floor = r1(R * (1 - Math.min(.16, .03 + rnd() * .04 + (t.bal < 0 ? .05 : 0) + (p.mor < 45 ? .03 : 0) + (p.con.y <= 1 ? .04 : 0) + (p.list ? .03 : 0))));
+  d.round = (d.round || 0) + 1;
+  const prevV = d.lastV ?? 0; d.lastV = V;
+  if (V >= R || (d.round > 1 && V >= d.floor)) return agreeClub(W, d, o, V >= R ? `${t.n} accetta: ${describe(W, o)}.` : `${t.n} ci pensa a lungo, poi accetta: ${describe(W, o)}.`);
+  // un rilancio vero (almeno un quarto della distanza) non consuma la pazienza del club
+  const goodFaith = d.round > 1 && d.ask && V - prevV >= (d.ask - prevV) * .25;
+  if (V < R * .5) d.pat -= 2; else if (!goodFaith) d.pat -= 1;
   if (d.pat <= 0) { close(W, d, 'dead', `${t.n} interrompe la trattativa: ne riparliamo fra una settimana.`, 7); return note(W, d, `${t.n} chiude la trattativa per ${pn(W, p.id)}`); }
-  // la richiesta del club scende un po' a ogni giro, ma non sotto il minimo
-  d.ask = d.ask ? Math.max(R, d.ask - (d.ask - R) * .45) : R * (1.08 + rnd() * .12);
+  // la richiesta scende verso la tua offerta: di più se hai rilanciato, e dal secondo giro anche sotto il minimo
+  const old = d.ask;
+  if (!old) d.ask = R * (V >= R * .85 ? 1.03 + rnd() * .07 : 1.08 + rnd() * .12);
+  else {
+    const raise = Math.max(0, V - prevV), gap = Math.max(1e-6, old - prevV);
+    const k = Math.min(.75, .35 + rnd() * .1 + .45 * Math.min(1, raise / gap));
+    d.ask = Math.max(d.floor, old - (old - V) * k);
+    // vicini: si chiude a metà strada
+    if ((d.ask - V) / d.ask < .06) d.ask = Math.max(d.floor, (d.ask + V) / 2);
+  }
   const other = V - o.fee * INST[o.inst || 1];
   const c = { ...o, fee: r1(Math.max(o.fee, (d.ask - other) / INST[o.inst || 1])) };
+  if (old && d.ask < old) c.down = r1(old - d.ask);
   // ai giovani il club tiene volentieri una percentuale sulla rivendita
-  if (!o.sell && p.age <= 23 && rnd() < .35) { c.sell = 15; c.fee = r1(Math.max(o.fee, c.fee - .15 * value(p) * .7 / INST[o.inst || 1])); }
+  if (d.wantSell == null) d.wantSell = p.age <= 23 && rnd() < .35;
+  if (!o.sell && d.wantSell) { c.sell = 15; c.fee = r1(Math.max(o.fee, c.fee - .15 * value(p) * .7 / INST[o.inst || 1])); }
   d.counter = c;
-  const txt = V < R * .5 ? `${t.n} giudica l'offerta irrisoria e si irrita. Per trattare chiede ${describe(W, c)}.` : V < R * .75 ? `${t.n} rifiuta: siamo lontani. Chiede ${describe(W, c)}.` : `${t.n} rilancia: chiede ${describe(W, c)}.`;
+  const move = c.down ? ` Abbassa la richiesta di ${money(c.down)}.` : old && d.ask <= d.floor + .005 ? ' Più di così non scende.' : '';
+  const txt = V < R * .5 ? `${t.n} giudica l'offerta irrisoria e si irrita.${move} Per trattare chiede ${describe(W, c)}.` : V < R * .75 ? `${t.n} rifiuta: siamo lontani.${move} Chiede ${describe(W, c)}.` : `${t.n} ${c.down ? 'si avvicina.' : 'resta ferma.'}${move} Chiede ${describe(W, c)}.`;
+  delete c.down;
   say(W, d, 'them', txt);
   note(W, d, `${t.n} risponde per ${pn(W, p.id)}`, txt);
 }
@@ -165,7 +184,8 @@ export function evalTerms(W, p, t, o, dem, renew) {
   if (o.y >= y0 && o.y <= y1) met++; else { mult *= 1.07; notes.push(`vuole un contratto da ${y0} a ${y1} anni`); }
   // scendere di livello si paga; ogni richiesta accolta toglie un quinto del sovrapprezzo
   const lvl = prem > 1 ? 1 + (prem - 1) * (1 - .2 * met) : 1;
-  const need = baseWage(W, p, t, renew) * lvl * mult;
+  // give: quanto il giocatore ha già concesso al tavolo
+  const need = baseWage(W, p, t, renew) * lvl * mult * (1 - (dem.give || 0));
   const bonusNeed = dem.bonus || 0;
   if (bonusNeed && (o.b || 0) < bonusNeed) notes.push(`chiede un premio alla firma di ${money(bonusNeed)}`);
   const eff = o.w + ((o.b || 0) - bonusNeed) / Math.max(1, o.y);
@@ -175,6 +195,8 @@ function openTalks(W, d) {
   const p = W.players[d.p], u = userTeam(W), renew = d.side === 'renew';
   d.dem = demands(W, p, u, renew);
   d.cpat = renew && p.mor < 45 ? 2 : 3;
+  // margine di trattativa del giocatore: chi sale di livello, gli svincolati e chi sta bene da noi concedono di più
+  { const prem = levelPremium(W, u, p); d.dem.flex = r2(Math.min(.25, .08 + rnd() * .06 + (prem < 1 ? (1 - prem) * .4 : 0) + (p.team < 0 ? .05 : 0) + (renew && p.mor > 70 ? .04 : 0) - (renew && p.mor < 45 ? .04 : 0))); d.dem.give = 0; }
   const r = evalTerms(W, p, u, { w: 0, y: d.dem.yr[0], b: d.dem.bonus || 0, role: d.dem.role, rc: d.dem.rc || 0 }, d.dem, renew);
   d.ask = r.need;
   say(W, d, 'pl', `${pn(W, p.id)} e il suo agente: ${demandText(W, d.dem)} Con queste condizioni chiede ${money(r.need)} l'anno.`);
@@ -201,13 +223,26 @@ export function proposeTerms(W, d, o) {
     d.st = 'medical'; d.wait = 'them'; d.due = now(W) + 1;
     return null;
   }
-  d.cpat -= r.ratio < .75 ? 2 : 1;
+  // un rilancio vero (almeno un quarto della distanza dalla sua ultima richiesta) non consuma la pazienza
+  const effW = o.w + ((o.b || 0) - (d.dem.bonus || 0)) / Math.max(1, o.y), prevW = d.lastW;
+  const goodFaith = prevW != null && d.ask && effW - prevW >= (d.ask - prevW) * .25;
+  d.lastW = effW;
+  d.cpat -= r.ratio < .75 ? 2 : goodFaith ? 0 : 1;
   if (d.cpat <= 0) {
     close(W, d, 'dead', `${pn(W, p.id)} si alza dal tavolo: ${renew ? 'del rinnovo si riparlerà più avanti' : 'la trattativa salta'}.`, renew ? 14 : 7);
     return null;
   }
-  d.ask = r.wage;
-  say(W, d, 'pl', `${r.ratio < .75 ? 'L\'agente è offeso. ' : ''}Con queste condizioni chiede ${money(r.wage)} l'anno.${r.notes.length ? ' Inoltre ' + r.notes.join('; ') + '.' : ''}`);
+  // il giocatore si avvicina alla tua offerta, fino al suo margine: di più se le altre richieste sono accolte
+  const dem = d.dem, prevAsk = d.ask;
+  if (dem.flex && r.ratio < 1) {
+    const gap = 1 - r.ratio, k = (.25 + rnd() * .12) * (r.ratio < .75 ? .4 : 1) * (1 + .15 * r.met);
+    dem.give = r2(Math.min(dem.flex, (dem.give || 0) + gap * k));
+  }
+  const r2b = evalTerms(W, p, u, o, dem, renew);
+  if (r2b.ok) { say(W, d, 'pl', `${pn(W, p.id)} ci pensa e accetta: ${renew ? 'firma il rinnovo' : 'domani le visite mediche'}.`); if (renew) { doRenew(W, d); return null; } d.st = 'medical'; d.wait = 'them'; d.due = now(W) + 1; return null; }
+  d.ask = r2b.wage;
+  const moved = prevAsk && r2b.wage < prevAsk - .001 ? `Scende di ${money(r2(prevAsk - r2b.wage))}: ` : dem.give >= dem.flex ? 'Più di così non scende: ' : '';
+  say(W, d, 'pl', `${r.ratio < .75 ? 'L\'agente è offeso. ' : ''}${moved}${moved ? 'c' : 'C'}on queste condizioni chiede ${money(r2b.wage)} l'anno.${r2b.notes.length ? ' Inoltre ' + r2b.notes.join('; ') + '.' : ''}`);
   return null;
 }
 // accogliere tutte le richieste del giocatore
@@ -321,14 +356,19 @@ function outReply(W, d) {
   const o = d.mine, cost = costFor(W, d, o);
   d.wait = 'you'; d.exp = now(W) + 3;
   if (cost <= d.max) { d.off = o; say(W, d, 'them', `${b.n} accetta la controproposta. Ora parla con il giocatore: risposta domani.`); d.st = 'player'; d.wait = 'them'; d.due = now(W) + 1; return note(W, d, `${b.n} accetta per ${pn(W, p.id)}`); }
+  // se insisti di poco sopra il loro massimo, a volte il club fa lo sforzo finale
+  if (cost <= d.max * 1.07 && (d.round || 0) >= 1 && rnd() < .5) { d.off = o; say(W, d, 'them', `${b.n} fa uno sforzo e accetta la controproposta. Ora parla con il giocatore: risposta domani.`); d.st = 'player'; d.wait = 'them'; d.due = now(W) + 1; return note(W, d, `${b.n} accetta per ${pn(W, p.id)}`); }
+  d.round = (d.round || 0) + 1;
   if (cost > d.max * 1.6) d.pat -= 2; else d.pat -= 1;
   if (d.pat <= 0) { close(W, d, 'dead', `${b.n} si ritira dalla trattativa.`, 7); return note(W, d, `${b.n} si ritira per ${pn(W, p.id)}`); }
-  if (cost <= d.max * 1.25) {
-    const theirs = costFor(W, d, d.off), nc = Math.min(d.max, theirs + (cost - theirs) * (.4 + rnd() * .3));
-    const sellC = (o.sell || 0) / 100 * value(p) * .5;
-    d.off = { ...o, fee: r1(Math.max(d.off.fee, (nc - sellC) / INST[o.inst])) };
-    say(W, d, 'them', `${b.n} alza l'offerta: ${describe(W, d.off)}.`);
-  } else say(W, d, 'them', `${b.n} trova la richiesta eccessiva e resta sulla sua offerta: ${describe(W, d.off)}.`);
+  // il club si muove sempre verso di te: tanto se la richiesta è ragionevole, poco se è esagerata
+  const theirs = costFor(W, d, d.off), far = cost > d.max * 1.4;
+  let nc = Math.min(d.max, theirs + (Math.min(cost, d.max * 1.4) - theirs) * (far ? .15 + rnd() * .1 : .45 + rnd() * .25));
+  if (!far && (d.max - nc) / d.max < .05) nc = d.max;
+  const sellC = (o.sell || 0) / 100 * value(p) * .5, before = d.off.fee;
+  d.off = { ...o, fee: r1(Math.max(d.off.fee, (nc - sellC) / INST[o.inst])) };
+  if (d.off.fee > before) say(W, d, 'them', far ? `${b.n} trova la richiesta eccessiva, ma alza di poco: ${describe(W, d.off)}.` : nc >= d.max ? `${b.n} arriva al massimo: ${describe(W, d.off)}. Dicono che oltre non possono andare.` : `${b.n} alza l'offerta: ${describe(W, d.off)}.`);
+  else say(W, d, 'them', `${b.n} è già al massimo e resta sulla sua offerta: ${describe(W, d.off)}.`);
   note(W, d, `${b.n} risponde per ${pn(W, p.id)}`, d.log.at(-1).t);
 }
 function sell(W, d) {

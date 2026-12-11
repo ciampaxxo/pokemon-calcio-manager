@@ -89,7 +89,7 @@ export class Match {
     this.st = { poss: [0, 0], sh: [0, 0], sot: [0, 0], cor: [0, 0], fou: [0, 0], yc: [0, 0], rc: [0, 0], off: [0, 0] };
     this.rt = {}; this.played = {};
     for (const s of this.s) for (const x of s.on) { this.rt[x.id] = 6.2; this.played[x.id] = 0; }
-    this.goals = []; this.cards = []; this.inj = []; this.trace = [];
+    this.goals = []; this.cards = []; this.inj = []; this.trace = []; this.acts = [];
     this.done = false; this.htDone = false;
     this.ball = rnd() < .5 ? 0 : 1; this.zone = 1; // zona di chi attacca: 0 impostazione, 1 centrocampo, 2 trequarti, 3 area
     this.calc();
@@ -139,7 +139,8 @@ export class Match {
   rate(x, d) { if (x && this.rt[x.id] != null) this.rt[x.id] += d; }
   // azioni per il campo della diretta: k = squadra in possesso dopo l'azione, z = sua zona (0-3).
   // Solo grafica: le scelte casuali usano Math.random per non toccare il risultato.
-  tr(t, k, a, b, x) { if (this.o.trace) this.trace.push({ t, k, a: a ? a.id : null, b: b ? b.id : null, m: this.min, g: [this.g[0], this.g[1]], ...x }); }
+  // trace è la coda che il campo animato consuma; acts resta intera per l'analisi del dopo partita
+  tr(t, k, a, b, x) { if (this.o.trace) { const e = { t, k, a: a ? a.id : null, b: b ? b.id : null, m: this.min, g: [this.g[0], this.g[1]], ...x }; this.trace.push(e); this.acts.push(e); } }
   vis(s, line) { if (!this.o.trace) return null; const c = s.on.filter(x => LINE[x.role] === line); const l = c.length ? c : s.on.filter(x => x.role !== 'POR'); return l[Math.floor(Math.random() * l.length)] || s.on[0]; }
   flip(zone) { this.ball = 1 - this.ball; this.zone = zone; }
   n(x) { return pname(this.W, x.id); }
@@ -207,7 +208,7 @@ export class Match {
     this.shot(S, O, null);
   }
   // fine di un'azione da tiro: il pallone passa a chi difendeva (rimessa o presa del portiere)
-  after(k, gk, r) { if (!this.o.trace) return; if (r === 'x') r = this.trace.at(-1)?.r; this.tr('restart', 1 - k, r === 'save' ? gk : this.vis(this.s[1 - k], 'D'), null, { z: 0, r }); }
+  after(k, gk, r) { if (!this.o.trace) return; if (r === 'x') r = this.acts.at(-1)?.r; this.tr('restart', 1 - k, r === 'save' ? gk : this.vis(this.s[1 - k], 'D'), null, { z: 0, r }); }
   shot(S, O, creator, how = '') {
     const k = S.k, sh = this.pickShooter(S), gk = this.gkOf(O);
     if (!sh || !gk) return;
@@ -407,7 +408,7 @@ export function analysis(m) {
   for (const s of m.s) for (const x of [...s.on, ...(s.offX || [])]) { pos[x.id] = [x.x, x.y]; side[x.id] = s.k; }
   const heat = [new Array(24).fill(0), new Array(24).fill(0)], pl = [{}, {}], pass = [{}, {}];
   const at = (id, k, z) => { const p = pos[id]; if (!p) return null; const own = side[id] === k; const d = own ? ZDEP[z ?? 1] : 100 - ZDEP[z ?? 1]; return [p[0], Math.max(2, Math.min(98, p[1] * .45 + d * .55))]; };
-  for (const e of m.trace) {
+  for (const e of m.acts || m.trace) {
     for (const id of [e.a, e.b]) {
       if (id == null || side[id] == null) continue;
       if (id === e.b && e.t !== 'pass') continue;

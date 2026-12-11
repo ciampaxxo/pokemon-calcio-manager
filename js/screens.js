@@ -5,20 +5,29 @@ import { STYLES, DIALS, traitsOf, TRAITS } from './engine.js';
 import { team, leagueId, cupId, playoffId, CL, EL, TC, sortTable, fixturesFor, slotLabel, windowOpen, compWinner, weekDate, dateText, MONTHS, slotKind, isWindowSlot, todayText } from './comps.js';
 import { userTeam, slotCode, FOCUS, INTENSITY, STAFF_ROLES, makeStaff, evaluateBid, wageAsk, counterBid, moveTo, release, acceptBid, takeJob, applyJob, msg, news, sellerMin, fixXI, assignNumbers, TV, sack, PRIZE_POS, CUP_PRIZE, CUP_RUNNER, EURO_PRIZE, EURO_RUNNER, BOARD, PROMO_BONUS, boardGrant, courseCost, courseWeeks } from './season.js';
 import { notesHTML } from './patchnotes.js';
-import { esc, kit, sprite, types, typeTag, ovrBox, ovrShown, potShown, money, stars, crest, tLink, tName, know, roleTag, status, bar, fitCol, modal, closeModal, toast, pName, spName, mIn, readMoney } from './ui.js';
+import { analysisView } from './analysis.js';
+import { esc, kit, sprite, types, typeTag, ovrBox, ovrShown, potShown, money, stars, crest, tLink, tName, know, roleTag, status, bar, fitCol, modal, closeModal, toast, pName, spName, mIn, readMoney, icon } from './ui.js';
 import { pack } from './store.js';
 import { evaluateLoan, loanMove, acceptLoan, budgetCheck, shiftBudget, wageBill, incomeYear, canLose, logTx, transfer } from './market.js';
 import { FAC, FAC_KEYS, CAP, facCost, facWeeks, facUpkeep, upkeepYear, canBuild, startProj, merchYear, seats } from './facilities.js';
 
 export const A = {};
 export const SCREENS = {};
+// il menu è diviso in gruppi: la barra laterale li mostra con il titolo, sul telefono ogni gruppo ha le sue schede in alto
 export const NAV = [
-  { v: 'home', l: 'Home', need: 1 }, { v: 'inbox', l: 'Posta' }, { v: 'notizie', l: 'Notizie' }, { sep: 1 },
-  { v: 'squadra', l: 'Rosa', need: 1 }, { v: 'tattiche', l: 'Tattiche', need: 1 }, { v: 'allenamento', l: 'Allenamento', need: 1 }, { v: 'giovanili', l: 'Giovanili', need: 1 },
-  { sep: 1 }, { v: 'calendario', l: 'Calendario', need: 1 }, { v: 'competizioni', l: 'Competizioni' }, { v: 'mercato', l: 'Mercato', need: 1 }, { v: 'trattative', l: 'Trattative', need: 1 }, { v: 'trasferimenti', l: 'Trasferimenti' },
-  { sep: 1 }, { v: 'staff', l: 'Staff', need: 1 }, { v: 'finanze', l: 'Finanze', need: 1 }, { v: 'societa', l: 'Strutture', need: 1 }, { v: 'club', l: 'Club', need: 1 }, { v: 'lavoro', l: 'Carriera' },
-  { sep: 1 }, { v: 'mondo', l: 'Albo d’oro' }, { v: 'impostazioni', l: 'Impostazioni' }
+  { sep: 1, l: 'Ufficio' }, { v: 'home', l: 'Home', need: 1 }, { v: 'inbox', l: 'Posta' }, { v: 'notizie', l: 'Notizie' },
+  { sep: 1, l: 'Squadra' }, { v: 'squadra', l: 'Rosa', need: 1 }, { v: 'tattiche', l: 'Tattiche', need: 1 }, { v: 'allenamento', l: 'Allenamento', need: 1 }, { v: 'giovanili', l: 'Giovanili', need: 1 },
+  { sep: 1, l: 'Stagione' }, { v: 'calendario', l: 'Calendario', need: 1 }, { v: 'competizioni', l: 'Competizioni' }, { v: 'mondo', l: 'Albo d’oro' },
+  { sep: 1, l: 'Mercato' }, { v: 'mercato', l: 'Mercato', need: 1 }, { v: 'trattative', l: 'Trattative', need: 1 }, { v: 'trasferimenti', l: 'Trasferimenti' },
+  { sep: 1, l: 'Società' }, { v: 'staff', l: 'Staff', need: 1 }, { v: 'finanze', l: 'Finanze', need: 1 }, { v: 'societa', l: 'Strutture', need: 1 }, { v: 'club', l: 'Club', need: 1 }, { v: 'lavoro', l: 'Carriera' },
+  { sep: 1, l: 'Gioco' }, { v: 'impostazioni', l: 'Impostazioni' }
 ];
+// i gruppi del menu, con le voci visibili (senza squadra spariscono quelle del club)
+export function navGroups(hasTeam) {
+  const out = [];
+  for (const n of NAV) { if (n.sep) out.push({ l: n.l, items: [] }); else if (!n.need || hasTeam) out.at(-1).items.push(n); }
+  return out.filter(g => g.items.length);
+}
 export const unreadCount = W => W.inbox.filter(m => !m.read).length;
 const G = () => window.G;
 const W = () => window.G.W;
@@ -41,7 +50,7 @@ export function upcoming(Wd, n = 5) {
 SCREENS.home = g => {
   const Wd = g.W, u = userTeam(Wd);
   if (!u) return SCREENS.lavoro(g);
-  const nx = upcoming(Wd, 4);
+  const nx = upcoming(Wd, 5);
   const L = Wd.comps[leagueId(u.reg, u.div)];
   const order = sortTable(L.tab, L.teams), mi = order.indexOf(u.id);
   const near = order.slice(Math.max(0, Math.min(mi - 3, order.length - 7)), Math.max(7, Math.min(order.length, mi + 4)));
@@ -50,11 +59,28 @@ SCREENS.home = g => {
   const fit = Math.round(pl.reduce((s, p) => s + p.fit, 0) / pl.length);
   const last = (Wd.user.res || []).slice(-5).reverse();
   const conf = Wd.user.conf;
-  return head(esc(u.n), `<button class="btn" data-act="save">Salva</button>`) + `<div class="grid g2">
-    <div class="card"><h3>Prossime partite</h3>${nx.length ? nx.map((f, i) => {
+  const nf = nx[0], pos = mi + 1, pts = L.tab[u.id]?.pts ?? 0, unread = unreadCount(Wd);
+  const la = Wd.user.lastAn && Wd.user.lastAn.s === Wd.season ? Wd.user.lastAn : null;
+  const when = f => f.w === Wd.week ? 'Questa settimana' : f.w - Wd.week === 1 ? 'Fra una settimana' : `Fra ${f.w - Wd.week} settimane`;
+  const hero = nf ? (() => { const H = team(Wd, nf.h), Aw = team(Wd, nf.a); return `<div class="card hero">
+    <div class="hk"><span class="tag acc">${esc(when(nf))}</span><span class="mut">${esc(Wd.comps[nf.c]?.n || 'Amichevole')} · ${esc(dateText(weekDate(Wd.season, nf.w, 6)))}</span></div>
+    <div class="hv"><div class="ht">${crest(H, 64)}<b>${esc(H.n)}</b><small class="mut">${nf.h === u.id ? 'In casa' : 'Fuori casa'}</small></div><div class="vs">VS</div><div class="ht">${crest(Aw, 64)}<b>${esc(Aw.n)}</b><small class="mut">Forza ${teamOvr(Wd, Aw)} · noi ${teamOvr(Wd, u)}</small></div></div>
+    <div class="row hb"><button class="btn" data-act="nav" data-v="tattiche">${icon('tattiche')} Tattiche</button><button class="btn" data-act="nav" data-v="squadra">${icon('squadra')} Rosa</button><button class="btn pri" data-act="cont">Continua ▸</button></div></div>`; })() : '';
+  const tile = (l, v, sub, act, c = '') => `<button class="tile" ${act}><small>${l}</small><b class="${c}">${v}</b>${sub ? `<span class="mut">${sub}</span>` : ''}</button>`;
+  const tiles = `<div class="tiles">
+    ${tile('Classifica', `${pos}°`, `${pts} punti`, `data-act="nav" data-v="competizioni" data-arg="${L.id}"`)}
+    ${tile('Fiducia', `${Math.round(conf)}%`, 'della dirigenza', `data-act="nav" data-v="club"`, conf >= 60 ? 'good' : conf >= 30 ? 'midc' : 'bad')}
+    ${tile('Condizione', `${fit}%`, inj.length ? `${inj.length} indisponibili` : 'tutti disponibili', `data-act="nav" data-v="allenamento"`, fit >= 80 ? 'good' : fit >= 55 ? 'midc' : 'bad')}
+    ${tile('Saldo', money(u.bal), `mercato ${money(Wd.user.tb ?? 0)}`, `data-act="nav" data-v="finanze"`)}
+    ${tile('Posta', unread, unread === 1 ? 'messaggio nuovo' : 'messaggi nuovi', `data-act="nav" data-v="inbox"`, unread ? 'acc' : '')}
+  </div>`;
+  return head(esc(u.n), `<button class="btn" data-act="save">Salva</button>`) + hero + tiles + `<div class="grid g2">
+    <div class="card"><h3>Prossime partite</h3>${nx.length ? `<div class="fxl">${nx.map(f => {
     const op = f.h === u.id ? f.a : f.h;
-    return `<div class="row sp" style="padding:6px 0;border-bottom:1px solid var(--ln)"><span class="row">${crest(team(Wd, op), 26)}<span><b>${esc(tName(Wd, op))}</b> <span class="mut">${f.h === u.id ? '(casa)' : '(trasferta)'}</span><br><small class="mut">${esc((Wd.comps[f.c]?.n || 'Amichevole'))} · ${esc(slotLabel(f.slot))}</small></span></span>${i === 0 ? `<span class="tag" style="background:var(--acc);color:#111">${f.w === Wd.week ? 'Oggi' : `fra ${f.w - Wd.week} turni`}</span>` : ''}</div>`;
-  }).join('') : '<p class="mut">Nessuna partita in programma per ora.</p>'}</div>
+    const dd = weekDate(Wd.season, f.w, 6);
+    return `<div class="fx"><span class="fd"><b>${dd.getUTCDate()}</b> ${MONTHS[dd.getUTCMonth()].slice(0, 3)}</span>${crest(team(Wd, op), 26)}<span class="fo"><b>${esc(tName(Wd, op))}</b> <span class="mut">${f.h === u.id ? 'casa' : 'trasferta'}</span><small class="mut">${esc((Wd.comps[f.c]?.n || 'Amichevole'))}</small></span></div>`;
+  }).join('')}</div>` : '<p class="mut">Nessuna partita in programma per ora.</p>'}<button class="btn sm ghost" data-act="nav" data-v="calendario" style="margin-top:8px">${icon('calendario')} Calendario</button></div>
+    ${la ? `<div class="card"><h3>Ultima partita</h3><div class="board sm"><div class="tm">${crest(team(Wd, la.h), 32)}${esc(tName(Wd, la.h))}</div><div class="sc">${la.hg}-${la.ag}</div><div class="tm r">${esc(tName(Wd, la.a))}${crest(team(Wd, la.a), 32)}</div></div><p class="mut" style="margin:6px 0">${esc(la.cn)}${la.pen ? ` · rigori ${la.pen[0]}-${la.pen[1]}` : ''}</p><button class="btn" data-act="lastAn">Analisi della partita</button></div>` : ''}
     <div class="card"><h3>${esc(L.n)}</h3>${leagueTable(Wd, L, near, true)}<button class="btn sm ghost" data-act="nav" data-v="competizioni" data-arg="${L.id}" style="margin-top:8px">Classifica completa</button></div>
     <div class="card"><h3>Dirigenza</h3><p style="margin:0 0 6px">Obiettivo: <b>${esc(Wd.user.obj?.txt || '—')}</b></p>
       <div class="row sp"><span class="mut">Fiducia</span><b class="${conf >= 60 ? 'good' : conf >= 30 ? 'midc' : 'bad'}">${Math.round(conf)}%</b></div>${bar(conf, 100, conf >= 60 ? 'var(--good)' : conf >= 30 ? 'var(--mid)' : 'var(--bad)')}
@@ -64,6 +90,7 @@ SCREENS.home = g => {
       <p class="mut" style="margin:10px 0 0">Forza dell'undici: <b class="num">${teamOvr(Wd, u)}</b> · modulo ${esc(u.tac.f)} · ${esc(STYLES[u.tac.style]?.n || '')}</p></div>
   </div><div class="card"><h3>Ultime notizie</h3>${newsList(Wd.news.slice(0, 8))}</div>`;
 };
+A.lastAn = () => { const Wd = W(), la = Wd.user.lastAn; if (!la) return; modal(analysisView(Wd, { h: la.h, a: la.a }, la) + '<div class="row"><button class="btn pri" data-act="close">Chiudi</button></div>'); };
 function newsList(l) { return l.length ? `<div class="news">${l.map(n => `<div class="${n.k}"><small class="mut">S${n.s} · ${esc(slotLabel(W().calendar[Math.min(n.w, W().calendar.length - 1)] || 'P1'))}</small><br>${esc(n.t)}</div>`).join('')}</div>` : '<p class="mut">Nessuna notizia.</p>'; }
 SCREENS.notizie = g => head('Notizie') + newsList(g.W.news);
 
@@ -194,7 +221,7 @@ SCREENS.tattiche = g => {
   const selI = g.tsel ?? null, role = selI != null ? slots[selI][0] : null;
   const pitch = `<div class="pitch"><div class="box" style="top:0"></div><div class="box" style="bottom:0"></div>${slots.map(([r, x, y], i) => {
     const p = Wd.players[u.xi[i]];
-    return `<button class="slot ${selI === i ? 'sel' : ''} ${p ? '' : 'empty'}" style="left:${x}%;top:${93 - y * .95}%" data-act="tslot" data-i="${i}">${p ? sprite(p.sp) : '<span class="spr"></span>'}<span class="nm">${p ? esc(pName(p)) : 'Vuoto'}</span><span class="rl">${r} ${p ? ovrAt(p, r) : ''}${p && (p.inj || p.ban) ? ' ⚠' : ''}</span>${p ? `<span class="sfit" title="Condizione ${Math.round(p.fit)}%"><i style="width:${Math.round(p.fit)}%;background:${fitCol(p.fit)}"></i></span>` : ''}</button>`;
+    return `<button class="slot ${selI === i ? 'sel' : ''} ${p ? '' : 'empty'}" style="left:${x}%;top:${93 - y * .95}%" data-act="tslot" data-i="${i}" data-dropk="s:${i}" ${p ? `data-drag="s:${i}"` : ''}>${p ? sprite(p.sp) : '<span class="spr"></span>'}<span class="nm">${p ? esc(pName(p)) : 'Vuoto'}</span><span class="rl">${r} ${p ? ovrAt(p, r) : ''}${p && (p.inj || p.ban) ? ' ⚠' : ''}</span>${p ? `<span class="sfit" title="Condizione ${Math.round(p.fit)}%"><i style="width:${Math.round(p.fit)}%;background:${fitCol(p.fit)}"></i></span>` : ''}</button>`;
   }).join('')}</div>`;
   const others = u.pl.filter(id => !u.xi.includes(id)).map(id => Wd.players[id]).sort((a, b) => (role ? ovrAt(b, role) - ovrAt(a, role) : ovr(b) - ovr(a)));
   const xiP = u.xi.filter(Boolean).map(id => Wd.players[id]);
@@ -204,16 +231,60 @@ SCREENS.tattiche = g => {
       <label class="f">Modulo${sel('tform', Object.keys(FORMATIONS).map(f => [f, f]), u.tac.f)}</label>
       <label class="f">Stile${sel('tstyle', Object.entries(STYLES).map(([k, v]) => [k, v.n]), u.tac.style)}</label></div>
       <div class="row">${Object.entries(DIALS).map(([k, v]) => `<label class="f">${{ tempo: 'Ritmo', line: 'Linea difensiva', press: 'Pressione' }[k]}${sel('tdial', v.map((l, i) => [i, l]), u.tac[k] ?? 1, `data-k="${k}"`)}</label>`).join('')}</div>
-      ${pitch}<p class="mut" style="margin:0">Tocca un posto sul campo, poi un giocatore dall'elenco per metterlo lì. I numeri sono il rendimento in quel ruolo.</p></div>
+      ${pitch}<p class="mut" style="margin:0">Trascina un giocatore su un altro per scambiarli (anche dall'elenco con la maniglia ⠿), oppure tocca un posto e poi un giocatore. I numeri sono il rendimento in quel ruolo.</p></div>
     <div class="card" style="display:grid;gap:10px;align-content:start">
       <div class="row"><label class="f">Capitano${sel('trole', opt, u.tac.cap, 'data-r="cap"')}</label><label class="f">Rigori${sel('trole', opt, u.tac.pen, 'data-r="pen"')}</label><label class="f">Punizioni${sel('trole', opt, u.tac.fk, 'data-r="fk"')}</label></div>
-      ${selI == null ? `<h3>In campo</h3><div class="tw"><table><thead><tr><th>Pokémon</th><th>Posto</th><th class="c">Val</th><th>Cond</th><th class="r">Mor</th><th></th></tr></thead><tbody>${slots.map(([r], i) => { const p = Wd.players[u.xi[i]]; return p ? `<tr class="click" data-act="tslot" data-i="${i}"><td><span class="pn">${sprite(p.sp)}<b>${esc(pName(p))}</b></span></td><td>${roleTag(r)}</td><td class="c">${ovrBox(ovrAt(p, r))}</td><td style="min-width:60px">${bar(p.fit, 100, fitCol(p.fit))}</td><td class="r ${p.mor < 40 ? 'bad' : p.mor > 75 ? 'good' : ''}">${Math.round(p.mor)}</td><td>${status(p)}</td></tr>` : ''; }).join('')}</tbody></table></div>` : ''}
+      ${selI == null ? `<h3>In campo</h3><div class="tw"><table><thead><tr><th>Pokémon</th><th>Posto</th><th class="c">Val</th><th>Cond</th><th class="r">Mor</th><th></th></tr></thead><tbody>${slots.map(([r], i) => { const p = Wd.players[u.xi[i]]; return p ? `<tr class="click" data-act="tslot" data-i="${i}" data-dropk="s:${i}"><td><span class="pn"><span class="dh" data-drag="s:${i}" title="Trascina">⠿</span>${sprite(p.sp)}<b>${esc(pName(p))}</b></span></td><td>${roleTag(r)}</td><td class="c">${ovrBox(ovrAt(p, r))}</td><td style="min-width:60px">${bar(p.fit, 100, fitCol(p.fit))}</td><td class="r ${p.mor < 40 ? 'bad' : p.mor > 75 ? 'good' : ''}">${Math.round(p.mor)}</td><td>${status(p)}</td></tr>` : ''; }).join('')}</tbody></table></div>` : ''}
       <h3>${selI != null ? `Chi mettere come ${ROLE_NAME[role]}?` : 'Panchina e riserve'}</h3>
       <div class="tw" style="max-height:560px"><table><thead><tr><th>Pokémon</th><th>Ruolo</th><th class="c">${role || 'Val'}</th><th>Cond</th><th></th></tr></thead><tbody>${others.map(p => {
     const onB = u.bench.includes(p.id);
-    return `<tr class="${selI != null ? 'click' : ''}" ${selI != null ? `data-act="tpick" data-id="${p.id}"` : ''}><td><span class="pn">${sprite(p.sp)}<b>${esc(pName(p))}</b></span></td><td>${roleTag(natRole(p))}</td><td class="c">${ovrBox(role ? ovrAt(p, role) : ovr(p))}</td><td style="min-width:60px">${bar(p.fit, 100, fitCol(p.fit))}</td><td>${status(p)} ${selI == null ? `<button class="btn sm ${onB ? 'pri' : ''}" data-act="tbench" data-id="${p.id}" ${!available(Wd, p.id) ? 'disabled' : ''}>${onB ? '✓ Pan' : 'Pan'}</button>` : ''}</td></tr>`;
+    return `<tr class="${selI != null ? 'click' : ''}" ${selI != null ? `data-act="tpick" data-id="${p.id}"` : ''} data-dropk="p:${p.id}"><td><span class="pn">${available(Wd, p.id) ? `<span class="dh" data-drag="p:${p.id}" title="Trascina sul campo">⠿</span>` : ''}${sprite(p.sp)}<b>${esc(pName(p))}</b></span></td><td>${roleTag(natRole(p))}</td><td class="c">${ovrBox(role ? ovrAt(p, role) : ovr(p))}</td><td style="min-width:60px">${bar(p.fit, 100, fitCol(p.fit))}</td><td>${status(p)} ${selI == null ? `<button class="btn sm ${onB ? 'pri' : ''}" data-act="tbench" data-id="${p.id}" ${!available(Wd, p.id) ? 'disabled' : ''}>${onB ? '✓ Pan' : 'Pan'}</button>` : ''}</td></tr>`;
   }).join('')}</tbody></table></div><p class="mut" style="margin:0">Panchina: ${u.bench.length}/9</p></div></div>`;
 };
+// trascinamento: posto ↔ posto scambia i titolari, elenco → posto (o posto → elenco) fa entrare il giocatore
+function putIn(u, i, id) {
+  const old = u.xi[i];
+  u.xi[i] = id; u.bench = u.bench.filter(x => x !== id);
+  if (old != null && u.bench.length < 9 && available(W(), old)) u.bench.push(old);
+}
+function dropOn(src, dst) {
+  const u = userTeam(W()), [a, x] = src.split(':'), [b, y] = dst.split(':');
+  if (a === 's' && b === 's') { const i = +x, j = +y; if (i === j) return false; [u.xi[i], u.xi[j]] = [u.xi[j], u.xi[i]]; return true; }
+  if (a === 'p' && b === 's') { putIn(u, +y, +x); return true; }
+  if (a === 's' && b === 'p') { if (!available(W(), +y)) { toast('Non è disponibile.'); return false; } putIn(u, +x, +y); return true; }
+  return false;
+}
+let DR = null, dragEnd = 0;
+const dragClean = () => { if (!DR) return; DR.ghost && DR.ghost.remove(); document.querySelectorAll('.dragover').forEach(e => e.classList.remove('dragover')); document.body.classList.remove('dragging'); DR = null; };
+const dropAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest('[data-dropk]'); };
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest('[data-drag]'); if (!el || e.button > 0 || G().view !== 'tattiche') return;
+  DR = { src: el.dataset.drag, el: el.closest('[data-dropk]') || el, x: e.clientX, y: e.clientY, on: false };
+});
+document.addEventListener('pointermove', e => {
+  if (!DR) return;
+  if (!DR.on) {
+    if (Math.hypot(e.clientX - DR.x, e.clientY - DR.y) < 8) return;
+    DR.on = true; document.body.classList.add('dragging');
+    const spr = DR.el.querySelector('.spr'); DR.ghost = document.createElement('div'); DR.ghost.className = 'dghost';
+    if (spr) DR.ghost.appendChild(spr.cloneNode(true)); document.body.appendChild(DR.ghost);
+  }
+  e.preventDefault();
+  DR.ghost.style.transform = `translate(${e.clientX - 26}px,${e.clientY - 26}px)`;
+  const t = dropAt(e.clientX, e.clientY);
+  document.querySelectorAll('.dragover').forEach(x => x !== t && x.classList.remove('dragover'));
+  if (t && t.dataset.dropk !== DR.src) t.classList.add('dragover');
+}, { passive: false });
+document.addEventListener('pointerup', e => {
+  if (!DR) return;
+  if (DR.on) { const t = dropAt(e.clientX, e.clientY), src = DR.src; dragEnd = Date.now(); dragClean(); if (t && dropOn(src, t.dataset.dropk)) { G().tsel = null; rerender(); } return; }
+  DR = null;
+});
+document.addEventListener('pointercancel', dragClean);
+// le immagini si trascinerebbero da sole (trascinamento nativo del browser), annullando il nostro
+document.addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('[data-drag]')) e.preventDefault(); });
+// il clic che segue un trascinamento non deve selezionare il posto
+document.addEventListener('click', e => { if (Date.now() - dragEnd < 300) { e.stopPropagation(); e.preventDefault(); } }, true);
 A.tslot = el => { const g = G(), i = +el.dataset.i; g.tsel = g.tsel === i ? null : i; rerender(); };
 A.tpick = el => {
   const g = G(), u = userTeam(W()), id = +el.dataset.id;

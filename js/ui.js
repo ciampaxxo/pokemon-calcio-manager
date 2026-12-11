@@ -120,6 +120,30 @@ export function status(p) {
   return s.join(' ');
 }
 export const bar = (v, max = 100, col) => `<div class="bar"><i style="width:${Math.max(0, Math.min(100, v / max * 100))}%;${col ? 'background:' + col : ''}"></i></div>`;
+// icone a tratto per il menu (24×24, colore del testo)
+const IC = {
+  home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  inbox: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  notizie: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>',
+  squadra: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14c2.8 0 5 2 5 5"/>',
+  tattiche: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/><circle cx="12" cy="12" r="3"/><circle cx="8" cy="7" r="1" fill="currentColor"/><circle cx="16" cy="17" r="1" fill="currentColor"/>',
+  allenamento: '<path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/>',
+  giovanili: '<path d="M12 21V11"/><path d="M12 11c0-4 3-6 7-6 0 4-3 6-7 6Z"/><path d="M12 14c0-3-2-5-6-5 0 3 2 5 6 5Z"/>',
+  calendario: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  competizioni: '<path d="M8 4h8v5a4 4 0 0 1-8 0Z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M9 17h6"/>',
+  mercato: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+  trattative: '<path d="M4 6h11v8H9l-5 4Z"/><path d="M15 9h5v8l-3-2h-6v-1"/>',
+  trasferimenti: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
+  staff: '<circle cx="12" cy="8" r="3.5"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/><path d="m12 14-1.5 3L12 21l1.5-4Z"/>',
+  finanze: '<path d="M4 20h16"/><path d="M7 16v-4M12 16V8M17 16v-7"/>',
+  societa: '<path d="M3 20h18M5 20V9l7-5 7 5v11"/><path d="M9 20v-5h6v5"/>',
+  club: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/>',
+  lavoro: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 12h18"/>',
+  mondo: '<circle cx="12" cy="9" r="5"/><path d="m9 13-2 8 5-3 5 3-2-8"/>',
+  impostazioni: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  altro: '<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>'
+};
+export const icon = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k] || IC.altro}</svg>`;
 export const fitCol = f => f >= 80 ? 'var(--good)' : f >= 55 ? 'var(--acc)' : 'var(--bad)';
 
 // modale e avvisi

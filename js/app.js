@@ -5,8 +5,8 @@ import { makeWorld, teamOvr, DIV_NAME, DIVS, CITIES, COLORS, PATTERNS, weakestLa
 import { team, slotLabel, windowOpen, leagueId, sortTable, todayText } from './comps.js';
 import { startCareer, prepareSlot, runSlot, newSeason, userTeam, slotCode } from './season.js';
 import * as store from './store.js';
-import { esc, crest, kit, CREST_SHAPE_NAME, CREST_PAT_NAME, CREST_SYM, KIT_NAME, money, modal, closeModal, toast, sprite, tName, boardName } from './ui.js';
-import { SCREENS, A, NAV, unreadCount } from './screens.js';
+import { esc, crest, kit, CREST_SHAPE_NAME, CREST_PAT_NAME, CREST_SYM, KIT_NAME, money, modal, closeModal, toast, sprite, tName, boardName, icon } from './ui.js';
+import { SCREENS, A, NAV, navGroups, unreadCount } from './screens.js';
 import './dealui.js';
 import { showNotes, VERSION, PATCH_NOTES } from './patchnotes.js';
 import { advance, DAYS, MATCH_DAY, waitingYou } from './deals.js';
@@ -237,7 +237,12 @@ function shellView() {
   if (G.view === 'live' && G.live) return liveView(G);
   const s = slotCode(W);
   const when = W.phase === 'end' ? 'Fine stagione' : slotLabel(s);
-  const nav = NAV.filter(n => !n.need || u).map(n => n.sep ? '<div class="sep"></div>' : `<a href="#${n.v}" data-act="nav" data-v="${n.v}" class="${G.view === n.v ? 'on' : ''}">${n.l}${n.v === 'inbox' && unreadCount(W) ? `<span class="n">${unreadCount(W)}</span>` : ''}${n.v === 'trattative' && waitingYou(W) ? `<span class="n">${waitingYou(W)}</span>` : ''}</a>`).join('');
+  const badge = v => v === 'inbox' && unreadCount(W) ? `<span class="n">${unreadCount(W)}</span>` : v === 'trattative' && waitingYou(W) ? `<span class="n">${waitingYou(W)}</span>` : '';
+  const groups = navGroups(!!u);
+  const nav = groups.map(g => `<div class="grp">${g.l}</div>` + g.items.map(n => `<a href="#${n.v}" data-act="nav" data-v="${n.v}" class="${G.view === n.v ? 'on' : ''}">${icon(n.v)}<span>${n.l}</span>${badge(n.v)}</a>`).join('')).join('');
+  // sul telefono: le schede del gruppo della sezione aperta, per spostarsi fra sezioni vicine
+  const grp = groups.find(g => g.items.some(n => n.v === G.view));
+  const sub = grp && grp.items.length > 1 ? `<nav class="subnav" aria-label="${grp.l}">${grp.items.map(n => `<a href="#${n.v}" data-act="nav" data-v="${n.v}" class="${G.view === n.v ? 'on' : ''}">${n.l}${badge(n.v)}</a>`).join('')}</nav>` : '';
   // senza squadra (esonero, dimissioni) le schermate del club non hanno senso: si va alla carriera
   // (la scheda Club resta visibile se ne indica uno preciso)
   if (!u && NAV.some(n => n.v === G.view && n.need) && !(G.view === 'club' && G.arg != null)) G.view = 'lavoro';
@@ -252,23 +257,22 @@ function shellView() {
       <button class="btn pri cont" data-act="cont">${W.phase === 'end' ? 'Nuova stagione' : 'Continua ▸'}</button>
     </header>
     <nav class="side">${nav}</nav>
-    <main class="main">${body}</main>
+    <main class="main">${sub}${body}</main>
     <nav class="tabbar">${tabbar(W, u)}</nav></div>`;
 }
 A.nav = (el, e) => { e && e.preventDefault(); closeModal(); G.view = el.dataset.v; G.arg = el.dataset.arg ?? null; render(); };
 // sul telefono: le cinque sezioni più usate in basso, il resto nel menu "Altro"
-const TABS = [['home', 'Home', '⌂'], ['inbox', 'Posta', '✉'], ['squadra', 'Rosa', '☰'], ['tattiche', 'Tattiche', '◎']];
-const TABS_FREE = [['inbox', 'Posta', '✉'], ['notizie', 'Notizie', '☷'], ['competizioni', 'Coppe', '🏆'], ['lavoro', 'Carriera', '◎']];
+const TABS = [['home', 'Home'], ['inbox', 'Posta'], ['squadra', 'Rosa'], ['tattiche', 'Tattiche']];
+const TABS_FREE = [['inbox', 'Posta'], ['notizie', 'Notizie'], ['competizioni', 'Coppe'], ['lavoro', 'Carriera']];
 function tabbar(W, u) {
   const tabs = u ? TABS : TABS_FREE, n = unreadCount(W);
   const inTabs = tabs.some(t => t[0] === G.view);
-  return tabs.map(([v, l, i]) => `<a href="#${v}" data-act="nav" data-v="${v}" class="${G.view === v ? 'on' : ''}"><i aria-hidden="true">${i}</i>${l}${v === 'inbox' && n ? `<span class="n">${n}</span>` : ''}</a>`).join('')
-    + `<a href="#altro" data-act="moreMenu" class="${inTabs ? '' : 'on'}"><i aria-hidden="true">⋯</i>Altro</a>`;
+  return tabs.map(([v, l]) => `<a href="#${v}" data-act="nav" data-v="${v}" class="${G.view === v ? 'on' : ''}">${icon(v)}${l}${v === 'inbox' && n ? `<span class="n">${n}</span>` : ''}</a>`).join('')
+    + `<a href="#altro" data-act="moreMenu" class="${inTabs ? '' : 'on'}">${icon('altro')}Altro</a>`;
 }
 A.moreMenu = () => {
   const u = userTeam(G.W);
-  const items = NAV.filter(n => !n.sep && (!n.need || u));
-  modal(`<h3>Sezioni</h3><div class="more">${items.map(n => `<a href="#${n.v}" data-act="nav" data-v="${n.v}" class="btn ${G.view === n.v ? 'pri' : ''}">${n.l}</a>`).join('')}</div>`, 'sheet');
+  modal(`<h3>Sezioni</h3>${navGroups(!!u).map(g => `<h4 class="grp">${g.l}</h4><div class="more">${g.items.map(n => `<a href="#${n.v}" data-act="nav" data-v="${n.v}" class="mi2 ${G.view === n.v ? 'on' : ''}">${icon(n.v)}<span>${n.l}</span></a>`).join('')}</div>`).join('')}`, 'sheet');
 };
 
 export async function autosave() {

@@ -2,6 +2,15 @@
 import { esc, modal } from './ui.js';
 
 export const PATCH_NOTES = [
+  { v: '1.2', d: '11 dicembre 2026', t: 'Nuova grafica, trascinamento e trattative più vere', l: [
+    'Nuova home: la prossima partita in evidenza con i due stemmi, riquadri rapidi (classifica, fiducia, condizione, saldo, posta) e l\'ultima partita con la sua analisi sempre consultabile.',
+    'Menu diviso in gruppi con icone (Ufficio, Squadra, Stagione, Mercato, Società, Gioco). Sul telefono, in alto, le schede del gruppo per passare da una sezione all\'altra; il menu «Altro» è diviso per gruppi.',
+    'Tattiche: trascina un giocatore su un altro per scambiarli, o dall\'elenco al campo con la maniglia ⠿. Funziona anche con il dito.',
+    'L\'analisi del dopo partita ora funziona anche dopo le partite giocate in diretta (prima risultava vuota).',
+    'La formazione non viene più rifatta a inizio stagione: resta la tua, il vice sostituisce solo chi non c\'è più o non è disponibile.',
+    'Trattative: club e giocatori si avvicinano alla tua offerta a ogni giro, di più se rilanci davvero; sotto la richiesta minima c\'è un margine nascosto (club con pochi soldi, giocatore scontento, contratto in scadenza). Un rilancio di almeno un quarto della distanza non consuma pazienza.',
+    'Quando vendi, il club acquirente alza sempre un po\' l\'offerta, arriva al suo massimo se sei vicino e a volte fa uno sforzo finale.'
+  ] },
   { v: '1.1', d: '11 dicembre 2026', t: 'Mercato con filtri e novità in stile FM27', l: [
     'Mercato: tutti i giocatori, a pagine da 25 a 200, ordinabili per valutazione, prezzo, età, potenziale e stipendio.',
     'Nuovi filtri: forbice di valutazione, età e prezzo richiesto, stipendio massimo, divisione del club, tipo, rarità (unici, shiny, rari, comuni), potenziale, contratto in scadenza, niente leggendari e «Alla mia portata» (budget e margine stipendi).',

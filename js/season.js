@@ -92,7 +92,7 @@ export function newSeason(W, first) {
     // la società versa il contributo: dipende dalla divisione in cui si gioca e dal piazzamento dell'anno prima
     { const L = first ? null : t.last, pos = first || !L ? divRank(W, t) : L.div > t.div ? 1 : L.div < t.div ? L.n : L.pos; t.grant = boardGrant(t.div, pos, L?.n || 10); earn(t, 'Contributo società', t.grant); }
     t.sponsor = Math.round(SPONSOR[t.div] * (.7 + t.rep / 120) * 10) / 10;
-    autoPick(W, t, t.mgr && t.mgr.user);
+    if (t.mgr && t.mgr.user && !first) fixXI(W, t); else autoPick(W, t, t.mgr && t.mgr.user);
   }
   if (!first) checkPromises(W);
   if (!first) payDues(W);
@@ -291,6 +291,8 @@ function settle(W, f, r) {
     me.last = { op: op.id, my, ot, c: comp.n };
     (W.user.res ||= []).push({ s: W.season, w: W.week, c: f.c, cn: comp.n, h: f.h, a: f.a, hg: r.hg, ag: r.ag, pen: r.pen || null, g: r.goals.map(g => ({ s: g.side, id: g.id, m: g.m })) });
     if (W.user.res.length > 200) W.user.res.shift();
+    // l'analisi dell'ultima partita resta consultabile dalla home
+    if (r.an) W.user.lastAn = { s: W.season, c: f.c, cn: comp.n, h: f.h, a: f.a, hg: r.hg, ag: r.ag, pen: r.pen || null, an: r.an };
   }
 }
 export function earn(t, k, v) { t.bal += v; t.season.inc[k] = (t.season.inc[k] || 0) + v; }
