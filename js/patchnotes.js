@@ -3,9 +3,10 @@ import { esc, modal } from './ui.js';
 
 export const PATCH_NOTES = [
   { v: '1.6', d: '12 dicembre 2026', t: 'I trofei', l: [
-    'Ogni coppa ha il suo trofeo disegnato. Insubria ha i trofei in stile italiano (la coppa dello scudetto con lo scudetto tricolore, la coppa nazionale con la coccarda); Galar quelli inglesi, Kalos quelli francesi (l\'esagono), Paldea quelli spagnoli (la coppa con la corona), Unima quelli statunitensi, Kanto quelli giapponesi (il disco rosso, il crisantemo).',
-    'Stili propri per le altre regioni: lacca rossa e oro con il portale torii per Johto, onde e conchiglie per Hoenn, cristalli di ghiaccio e fiocchi di neve per Sinnoh, totem di legno e tavola da surf con i fiori per Alola.',
-    'Il campionato di Prima Divisione si vince in oro, la Seconda in argento, la Terza in bronzo, la Quarta in acciaio. Lega dei Campioni, Coppa delle Regioni e Coppa dei Tipi hanno un trofeo ciascuna.',
+    'Ogni coppa ha il suo trofeo disegnato, con uno stile per regione: la coppa con lo scudo d\'oro e quella slanciata con la rosetta per Insubria, la corona per Galar, l\'esagono per Kalos, la coppa con la corona sul coperchio per Paldea, il pallone per Unima, la stella e il crisantemo per Kanto.',
+    'Lacca rossa e oro con il portale torii per Johto, onde e conchiglie per Hoenn, cristalli di ghiaccio e fiocchi di neve per Sinnoh, totem di legno e tavola da surf con i fiori per Alola.',
+    'Coppe fra regioni: la Lega dei Campioni ha la coppa d\'argento dalle grandi orecchie, la Coppa delle Regioni la coppa alta a petali sul plinto giallo, la Coppa dei Tipi il trofeo dorato con due figure che reggono il globo.',
+    'Il campionato di Prima Divisione si vince in oro, la Seconda in argento, la Terza in bronzo, la Quarta in acciaio.',
     'La Bacheca del club mostra i trofei con quante volte e in che stagioni sono stati vinti. In Carriera c\'è la bacheca dell\'allenatore (dai trofei vinti da ora in poi), nell\'Albo d\'oro la galleria di tutti i trofei e un trofeo accanto a ogni vincitrice.'
   ] },
   { v: '1.5', d: '12 dicembre 2026', t: 'Allena una nazionale', l: [

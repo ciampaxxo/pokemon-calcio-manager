@@ -17,7 +17,7 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
   - le coppe nazionali alla Copa del Rey: tutti i 40 club della regione, gare secche, sorteggio libero fra le divisioni, in casa la squadra di divisione più bassa (turno preliminare fra le 16 più deboli, poi sedicesimi);
   - la Lega dei Campioni e la Coppa delle Regioni: 16 squadre ciascuna, 4 gironi, poi quarti e semifinali andata e ritorno e finale secca;
   - la Coppa dei Tipi: 18 nazionali, una per ogni tipo principale; se alleni in prima divisione, a inizio stagione puoi sceglierne una da allenare e convocare tu i giocatori (pagina Nazionale).
-  - un trofeo disegnato per ogni coppa, nello stile del paese a cui si ispira la regione (Insubria: trofei italiani), in Bacheca, Carriera e Albo d'oro.
+  - un trofeo disegnato per ogni coppa, con uno stile per ogni regione, in Bacheca, Carriera e Albo d'oro.
 - Da gestire:
   - rosa, tattiche (modulo, stile, ritmo, linea, pressione, rigoristi), allenamento con focus e intensità;
   - giovanili, staff, osservatori per regione, mercato con trattative e contratti;

@@ -701,7 +701,7 @@ SCREENS.mondo = g => {
    <div class="card"><h3>Premi individuali</h3><table><tbody>${awards.map(a => `<tr><td>S${a.s}</td><td>${esc(a.k)}</td><td><span class="pn">${sprite(a.sp)}<b>${esc(spName(a.sp))}</b></span></td><td class="mut">${a.g ? a.g + ' gol' : ''}</td></tr>`).join('')}</tbody></table></div>
    <div class="card"><h3>Campioni nazionali</h3><table><tbody>${last(h.champions.filter(e => e.c.endsWith(':0')), 40).map(row).join('')}</tbody></table></div>
    <div class="card"><h3>Coppe nazionali</h3><table><tbody>${last(h.cups, 40).map(row).join('')}</tbody></table></div></div>
-   <div class="card"><h3>I trofei</h3><p class="mut" style="margin:0 0 8px">Ogni regione ha i suoi trofei, nello stile del paese a cui si ispira. Il campionato di Prima Divisione si vince in oro, la Seconda in argento, la Terza in bronzo, la Quarta in acciaio.</p>
+   <div class="card"><h3>I trofei</h3><p class="mut" style="margin:0 0 8px">Ogni regione ha i suoi trofei, con uno stile tutto suo. Il campionato di Prima Divisione si vince in oro, la Seconda in argento, la Terza in bronzo, la Quarta in acciaio.</p>
      <div class="cabinet">${[['E:CL', 'Lega dei Campioni'], ['E:EL', 'Coppa delle Regioni'], ['T', 'Coppa dei Tipi']].map(([c, n]) => `<div class="tro">${trophy(c, 64, n)}<b>${n}</b></div>`).join('')}</div>
      <div class="tgal">${REGIONS.map(r => `<div class="treg"><b>${esc(r)}</b><small class="mut">${esc(trophyStyle(r))}</small><div class="row" style="gap:6px;justify-content:center">${[0, 1, 2, 3].map(d => trophy(`L:${r}:${d}`, d ? 34 : 54, `${DIV_NAME[d]} di ${r}`)).join('')}${trophy('C:' + r, 54, 'Coppa di ' + r)}</div></div>`).join('')}</div></div>`;
 };
