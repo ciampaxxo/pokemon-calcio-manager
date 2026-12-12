@@ -2,7 +2,7 @@
 import { SPECIES, TYPES, FORMATIONS, ROLES, ROLE_NAME } from './data.js';
 import { ovr, natRole, teamOvr } from './world.js';
 import { STYLES } from './engine.js';
-import { team, TC, natPool, userCT, userNatId, NAT_MAX, NAT_MIN, NAT_GK } from './comps.js';
+import { team, TC, natPool, userCT, userNatId, natAllowed, NAT_MAX, NAT_MIN, NAT_GK } from './comps.js';
 import { esc, sprite, typeTag, ovrShown, roleTag, tName, toast, crest, pName } from './ui.js';
 import { A, SCREENS } from './screens.js';
 
@@ -22,6 +22,7 @@ SCREENS.nazionale = g => {
   const Wd = g.W, ct = userCT(Wd), started = !!Wd.comps[TC];
   const head = `<div class="head"><h1>Nazionale</h1><div class="row">${ct ? typeTag(ct.ty) : ''}</div></div>`;
   if (started) return head + startedView(Wd);
+  if (!natAllowed(Wd)) return head + `<div class="card"><h3>🔒 Si sblocca in Prima Divisione</h3><p class="mut" style="margin:0">A fine stagione 18 nazionali, una per ogni tipo principale, si sfidano nella Coppa dei Tipi. Possono allenarne una solo gli allenatori di un club di prima divisione: quando la tua squadra gioca in Prima Divisione, a inizio stagione potrai scegliere la nazionale e convocare i giocatori.</p>${Wd.user.ct && Wd.user.ct.s === Wd.season ? '<p class="acc" style="margin:8px 0 0">Non alleni più un club di prima divisione: la nazionale che avevi scelto passa a un altro allenatore.</p>' : ''}<div class="row" style="margin-top:8px"><button class="btn" data-act="nav" data-v="competizioni" data-arg="${TC}">Segui la Coppa dei Tipi</button></div></div>`;
   const intro = `<div class="card"><h3>Coppa dei Tipi</h3><p class="mut" style="margin:0">A fine stagione 18 nazionali, una per ogni tipo principale, si sfidano in gironi e poi a eliminazione diretta. Scegli quale allenare e convoca da ${NAT_MIN} a ${NAT_MAX} Pokémon di quel tipo, da qualsiasi club (almeno ${NAT_GK} portieri). Chi manca all'inizio del torneo viene sostituito dal tuo vice con il migliore rimasto. Puoi cambiare scelta fino al primo giorno del torneo.</p></div>`;
   const types = `<div class="card"><h3>Scegli la nazionale</h3><div class="grid g4" style="gap:8px">${TYPES.map(ty => {
     const s = typeStrength(Wd, ty);
@@ -80,6 +81,7 @@ const ctOf = () => userCT(W());
 A.natTy = el => {
   const Wd = W(), ty = el.dataset.ty;
   if (Wd.comps[TC]) { toast('Il torneo è già cominciato.'); return; }
+  if (!natAllowed(Wd)) { toast('Si sblocca allenando un club di prima divisione.'); return; }
   if (!ty) { Wd.user.ct = null; toast('Quest’anno niente nazionale'); rerender(); return; }
   const ct = userCT(Wd);
   G().natPick = 0;

@@ -5,11 +5,19 @@ import { initSpecies, SPECIES, TYPES } from '../js/data.js';
 import { seed } from '../js/rng.js';
 import { makeWorld, ovr, natRole } from '../js/world.js';
 import { startCareer, runSlot, prepareSlot, newSeason } from '../js/season.js';
-import { TC, team, natPool, userNatId, userSide, NAT_MIN, NAT_MAX } from '../js/comps.js';
+import { TC, team, natPool, userNatId, userSide, userCT, NAT_MIN, NAT_MAX } from '../js/comps.js';
 initSpecies(JSON.parse(fs.readFileSync(new URL('../data/pokemon.json', import.meta.url))), {});
 seed(77);
 const W = makeWorld(77);
-startCareer(W, { name: 'Test', team: W.regions.Kanto.divs[2][0] });
+// in terza divisione la nazionale è bloccata
+const low = W.regions.Kanto.divs[2][0], top = W.regions.Kanto.divs[0][0];
+startCareer(W, { name: 'Test', team: low });
+assert(!W.inbox.some(m => m.k === 'nat'), 'niente invito fuori dalla prima divisione');
+W.user.ct = { s: W.season, ty: 'Erba', pl: [], f: '' };
+assert.equal(userCT(W), null, 'scelta ignorata fuori dalla prima divisione');
+// in prima divisione si sblocca
+W.teams[low].mgr = { n: 'Vice', rep: 40 }; W.user.ct = null;
+startCareer(W, { name: 'Test', team: top });
 assert(W.inbox.some(m => m.k === 'nat'), 'invito a scegliere la nazionale');
 const ty = 'Fuoco';
 // convoco solo 10 giocatori, fra cui i peggiori: il vice deve completare

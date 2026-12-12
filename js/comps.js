@@ -167,9 +167,12 @@ function drawGroups(W, ids, ng, size) {
 // La nazionale allenata dall'utente: scelta a inizio stagione, con i convocati scelti da lui
 export const NAT_MAX = 23, NAT_MIN = 16, NAT_GK = 2;
 export const natPool = (W, ty) => Object.values(W.players).filter(p => p.team >= 0 && !p.yt && SPECIES[p.sp].ty[0] === ty);
-export const userCT = W => W.user && W.user.ct && W.user.ct.s === W.season && W.user.ct.ty ? W.user.ct : null;
+// si sblocca solo allenando un club di prima divisione in quella stagione
+export const natAllowed = W => { const u = W.user && W.user.team != null ? W.teams[W.user.team] : null; return !!u && u.div === 0; };
+const rawCT = W => W.user && W.user.ct && W.user.ct.s === W.season && W.user.ct.ty ? W.user.ct : null;
+export const userCT = W => natAllowed(W) ? rawCT(W) : null;
 // id della nazionale dell'utente, quando la Coppa dei Tipi di questa stagione è già partita
-export const userNatId = W => { const ct = userCT(W); return ct && W.comps[TC] && W.nat[TYPES.indexOf(ct.ty)]?.mgr?.user ? 1000 + TYPES.indexOf(ct.ty) : null; };
+export const userNatId = W => { const ct = rawCT(W); return ct && W.comps[TC] && W.nat[TYPES.indexOf(ct.ty)]?.mgr?.user ? 1000 + TYPES.indexOf(ct.ty) : null; };
 // la squadra dell'utente in una partita: il club o la nazionale
 export const userSide = (W, f) => { if (!W.user) return null; const u = W.user.team, n = userNatId(W); return u != null && (f.h === u || f.a === u) ? u : n != null && (f.h === n || f.a === n) ? n : null; };
 // i convocati: quelli scelti dall'utente ancora disponibili, completati dal vice con i migliori rimasti

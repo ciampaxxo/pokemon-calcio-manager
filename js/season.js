@@ -2,7 +2,7 @@
 import { REGIONS, homeOf, SPECIES, REGION_WEATHER, ATTR, ROLES } from './data.js';
 import { bestFormation, recount, legendaries, rebornAsYouth, isUnique, isLimited, capOf, joinBlock, levelPremium, AI_PREMIUM_MAX, legCount, SQUAD_MAX, SQUAD_MIN, LEG_MAX, DIVS, DIV_NAME, available, slotsOf, autoPick, teamOvr, ovr, ovrAt, natRole, value, askWage, makeYouth, makePlayer, pickSpecies, newStats, trSum, personName, attrs } from './world.js';
 import { Match, shootout, pname, analysis } from './engine.js';
-import { buildCalendar, setupComps, computeQual, fixturesFor, record, needsShootout, afterSlot, setupTypeCup, userSide, userNatId, userCT, NAT_MIN, NAT_MAX, team, leagueId, cupId, CL, EL, TC, COMP_NAME, sortTable, compWinner, compRunnerUp, windowOpen, slotLabel, playoffId } from './comps.js';
+import { buildCalendar, setupComps, computeQual, fixturesFor, record, needsShootout, afterSlot, setupTypeCup, userSide, userNatId, userCT, natAllowed, NAT_MIN, NAT_MAX, team, leagueId, cupId, CL, EL, TC, COMP_NAME, sortTable, compWinner, compRunnerUp, windowOpen, slotLabel, playoffId } from './comps.js';
 import { rnd, ri, pick, chance, clamp, shuffle, gauss } from './rng.js';
 import { aiMarket, returnLoans, setBudgets, logTx, aiTarget, SQUAD_START, wageBill, acceptLoan, incomeYear } from './market.js';
 import { dayTick, windowClosed, payDues, preContracts } from './deals.js';
@@ -524,12 +524,12 @@ export function takeJob(W, tid) {
 // Coppa dei Tipi: a inizio stagione si sceglie la nazionale da allenare, due settimane prima arrivano le convocazioni
 const NAT_GO = [{ l: 'Vai alla nazionale', a: 'goto', d: { v: 'nazionale' } }];
 export function natInvite(W) {
-  if (!W.user) return;
-  msg(W, 'nat', 'Coppa dei Tipi: scegli una nazionale', `A fine stagione si gioca la Coppa dei Tipi fra le 18 nazionali, una per ogni tipo principale. Puoi allenarne una: scegli il tipo e convoca da ${NAT_MIN} a ${NAT_MAX} Pokémon di quel tipo, da qualsiasi club. Puoi cambiare idea fino all'inizio del torneo.`, NAT_GO, `natinv_${W.season}`);
+  if (!W.user || !natAllowed(W)) return;
+  msg(W, 'nat', 'Coppa dei Tipi: scegli una nazionale', `A fine stagione si gioca la Coppa dei Tipi fra le 18 nazionali, una per ogni tipo principale. Da allenatore di un club di prima divisione puoi allenarne una: scegli il tipo e convoca da ${NAT_MIN} a ${NAT_MAX} Pokémon di quel tipo, da qualsiasi club. Puoi cambiare idea fino all'inizio del torneo.`, NAT_GO, `natinv_${W.season}`);
 }
 function natReminder(W) {
   const t1 = W.calendar.indexOf('T1');
-  if (W.week !== t1 - 3 || W.comps[TC]) return;
+  if (W.week !== t1 - 3 || W.comps[TC] || !natAllowed(W)) return;
   const ct = userCT(W);
   if (!ct) msg(W, 'nat', 'Coppa dei Tipi fra tre settimane', 'Non hai ancora scelto una nazionale da allenare. Se non lo fai, il torneo si gioca senza di te.', NAT_GO, `natrem_${W.season}`);
   else {
