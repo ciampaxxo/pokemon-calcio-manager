@@ -6,6 +6,7 @@ import { team, leagueId, cupId, playoffId, CL, EL, TC, userNatId, sortTable, fix
 import { userTeam, slotCode, FOCUS, INTENSITY, STAFF_ROLES, makeStaff, evaluateBid, wageAsk, counterBid, moveTo, release, acceptBid, takeJob, applyJob, msg, news, sellerMin, fixXI, assignNumbers, TV, sack, PRIZE_POS, CUP_PRIZE, CUP_RUNNER, EURO_PRIZE, EURO_RUNNER, BOARD, PROMO_BONUS, boardGrant, courseCost, courseWeeks } from './season.js';
 import { notesHTML } from './patchnotes.js';
 import { analysisView } from './analysis.js';
+import { trophy, cabinet, trophyStyle } from './trophies.js';
 import { esc, kit, sprite, types, typeTag, ovrBox, ovrShown, potShown, money, stars, crest, tLink, tName, know, roleTag, status, bar, fitCol, modal, closeModal, toast, pName, spName, mIn, readMoney, icon, boardName } from './ui.js';
 import { pack } from './store.js';
 import { evaluateLoan, loanMove, acceptLoan, budgetCheck, shiftBudget, wageBill, incomeYear, canLose, logTx, transfer } from './market.js';
@@ -670,7 +671,7 @@ SCREENS.club = g => {
   const tro = [...Wd.hist.champions, ...Wd.hist.cups, ...Wd.hist.euro].filter(e => e.w === id);
   return head(`<span class="row">${crest(t, 56)} ${esc(t.n)}</span>`) + `<div class="grid g2"><div class="card row" style="align-items:flex-start">${kit(t, 56)}<p style="margin:0">${DIV_NAME[t.div]} di ${t.reg} · ${esc(t.city)}<br>${esc(t.sn || 'Stadio')} da ${t.stad.toLocaleString('it-IT')} posti${t.fy ? ` · fondato nel ${t.fy}` : ''} · reputazione ${t.rep} · allenatore ${esc(t.mgr?.n || '—')}<br>Forza ${teamOvr(Wd, t)} · modulo ${esc(t.tac.f)}${mine ? '' : ` · budget ${money(t.bal)}`}</p></div>
     <div class="card"><h3>Strutture</h3>${FAC_KEYS.map(k => `<div class="row sp"><span>${FAC[k].ic} ${FAC[k].n}${t.proj && t.proj.k === k ? ' <small class="mut">(lavori in corso)</small>' : ''}</span>${facLvl(t, k)}</div>`).join('')}</div>
-    <div class="card"><h3>Bacheca</h3>${tro.length ? tro.map(e => `<span class="pill">🏆 ${esc(e.n)} ${e.s}</span>`).join(' ') : '<p class="mut" style="margin:0">Ancora nessun trofeo.</p>'}</div></div>` +
+    <div class="card" style="grid-column:1/-1"><h3>Bacheca</h3>${cabinet(tro)}</div></div>` +
     (mine ? '' : squadTable(Wd, t.pl, { team: t }));
 };
 A.club = el => { G().view = 'club'; G().arg = el.dataset.id; closeModal(); rerender(); };
@@ -680,6 +681,7 @@ SCREENS.lavoro = g => {
   const Wd = g.W, u = Wd.user;
   const vac = Wd.vac.filter(v => !v.pending || Wd.week - v.since > 0).map(v => Wd.teams[v.team]).filter(t => t && !(t.mgr && t.mgr.user));
   return head('Carriera') + `<div class="grid g2"><div class="card"><h3>${esc(u.name)}</h3><p style="margin:0">Reputazione <b>${u.rep}</b>/99 ${bar(u.rep, 99)}</p>${u.team == null ? '<p class="bad">Sei senza squadra: candidati per una panchina libera e premi Continua per far passare le settimane.</p>' : ''}
+    <h4 style="margin-top:12px">Bacheca dell'allenatore</h4>${cabinet(u.tro || [], { size: 52, empty: 'Ancora nessun trofeo vinto da allenatore.' })}
     <h4 style="margin-top:12px">Storico</h4>${u.hist.length ? `<table><tbody>${u.hist.map(h => `<tr><td>S${h.s}</td><td>${esc(h.n)}</td><td>${h.pos ? h.pos + 'º · ' + esc(h.obj) : ''}</td><td class="${h.ok ? 'good' : h.end ? 'bad' : ''}">${h.end || (h.ok ? 'obiettivo raggiunto' : 'obiettivo mancato')}</td></tr>`).join('')}</tbody></table>` : '<p class="mut">La prima stagione è in corso.</p>'}</div>
     <div class="card"><h3>Panchine libere</h3>${vac.length ? vac.map(t => `<div class="row sp" style="padding:6px 0;border-bottom:1px solid var(--ln)"><span class="row">${crest(t, 26)}<span><b>${esc(t.n)}</b><br><small class="mut">${DIV_NAME[t.div]} di ${t.reg} · reputazione ${t.rep}</small></span></span>${u.apps.some(a => a.team === t.id) ? '<span class="tag">Candidato</span>' : `<button class="btn sm" data-act="apply" data-id="${t.id}">Candidati</button>`}</div>`).join('') : '<p class="mut" style="margin:0">Nessuna panchina libera al momento.</p>'}
     ${u.team != null ? `<button class="btn sm danger" data-act="resign" style="margin-top:10px">Dimettiti</button>` : ''}</div></div>`;
@@ -692,13 +694,16 @@ A.resignOk = () => { const Wd = W(); sack(Wd, 'Hai rassegnato le dimissioni.'); 
 SCREENS.mondo = g => {
   const Wd = g.W, h = Wd.hist;
   const last = (l, n = 30) => l.slice(-n).reverse();
-  const row = e => `<tr><td>S${e.s}</td><td>${esc(e.n)}</td><td>${tLink(Wd, e.w, Wd.user.team)}</td><td class="mut">${e.r != null ? esc(tName(Wd, e.r)) : ''}</td></tr>`;
+  const row = e => `<tr><td>S${e.s}</td><td><span class="pn">${trophy(e.c, 26)}${esc(e.n)}</span></td><td>${tLink(Wd, e.w, Wd.user.team)}</td><td class="mut">${e.r != null ? esc(tName(Wd, e.r)) : ''}</td></tr>`;
   const awards = last(h.awards, 40);
   return head('Albo d’oro') + (h.champions.length ? '' : '<p class="mut">Le prime vincitrici arriveranno a fine stagione.</p>') + `<div class="grid g2">
-   <div class="card"><h3>Coppe internazionali</h3><table><tbody>${last(h.euro).map(row).join('')}${last(h.types).map(e => `<tr><td>S${e.s}</td><td>${esc(e.n)}</td><td><b>${esc(e.wn || '')}</b></td><td></td></tr>`).join('')}</tbody></table></div>
+   <div class="card"><h3>Coppe internazionali</h3><table><tbody>${last(h.euro).map(row).join('')}${last(h.types).map(e => `<tr><td>S${e.s}</td><td><span class="pn">${trophy(e.c, 26)}${esc(e.n)}</span></td><td><b>${esc(e.wn || '')}</b></td><td></td></tr>`).join('')}</tbody></table></div>
    <div class="card"><h3>Premi individuali</h3><table><tbody>${awards.map(a => `<tr><td>S${a.s}</td><td>${esc(a.k)}</td><td><span class="pn">${sprite(a.sp)}<b>${esc(spName(a.sp))}</b></span></td><td class="mut">${a.g ? a.g + ' gol' : ''}</td></tr>`).join('')}</tbody></table></div>
    <div class="card"><h3>Campioni nazionali</h3><table><tbody>${last(h.champions.filter(e => e.c.endsWith(':0')), 40).map(row).join('')}</tbody></table></div>
-   <div class="card"><h3>Coppe nazionali</h3><table><tbody>${last(h.cups, 40).map(row).join('')}</tbody></table></div></div>`;
+   <div class="card"><h3>Coppe nazionali</h3><table><tbody>${last(h.cups, 40).map(row).join('')}</tbody></table></div></div>
+   <div class="card"><h3>I trofei</h3><p class="mut" style="margin:0 0 8px">Ogni regione ha i suoi trofei, nello stile del paese a cui si ispira. Il campionato di Prima Divisione si vince in oro, la Seconda in argento, la Terza in bronzo, la Quarta in acciaio.</p>
+     <div class="cabinet">${[['E:CL', 'Lega dei Campioni'], ['E:EL', 'Coppa delle Regioni'], ['T', 'Coppa dei Tipi']].map(([c, n]) => `<div class="tro">${trophy(c, 64, n)}<b>${n}</b></div>`).join('')}</div>
+     <div class="tgal">${REGIONS.map(r => `<div class="treg"><b>${esc(r)}</b><small class="mut">${esc(trophyStyle(r))}</small><div class="row" style="gap:6px;justify-content:center">${[0, 1, 2, 3].map(d => trophy(`L:${r}:${d}`, d ? 34 : 54, `${DIV_NAME[d]} di ${r}`)).join('')}${trophy('C:' + r, 54, 'Coppa di ' + r)}</div></div>`).join('')}</div></div>`;
 };
 
 // ---------- FINE STAGIONE ----------
@@ -707,7 +712,7 @@ SCREENS.fine = g => {
   const aw = S.awards.map(a => `<div class="card row">${sprite(Wd.players[a.id]?.sp ?? 0, 'mid')}<div><h4>${esc(a.k)}</h4><b>${esc(spName(Wd.players[a.id]?.sp ?? 0))}</b><br><small class="mut">${esc(tName(Wd, a.t))}${a.g ? ` · ${a.g} gol` : ''}</small></div></div>`).join('');
   const champs = S.champs.filter(e => e.c.endsWith(':0'));
   return head(`Stagione ${S.s}: il verdetto`) + (S.user ? `<div class="card"><h2 class="${S.user.ok ? 'good' : 'bad'}">${S.user.pos}º posto · obiettivo ${S.user.ok ? 'raggiunto' : 'mancato'}</h2><p class="mut" style="margin:4px 0 0">L'obiettivo era ${esc(S.user.obj.txt)}.${S.promo.includes(S.user.team) ? ' Promozione conquistata!' : S.rele.includes(S.user.team) ? ' Retrocessione.' : ''}</p></div>` : '') +
-    `<div class="grid g4">${aw}</div><div class="grid g2"><div class="card"><h3>Campioni</h3><table><tbody>${champs.map(e => `<tr><td>${esc(e.n)}</td><td>${tLink(Wd, e.w, Wd.user.team)}</td></tr>`).join('')}${S.euro.map(e => `<tr><td>${esc(e.n)}</td><td><b>${esc(e.wn || tName(Wd, e.w))}</b></td></tr>`).join('')}${S.cups.map(e => `<tr><td>${esc(e.n)}</td><td>${tLink(Wd, e.w, Wd.user.team)}</td></tr>`).join('')}</tbody></table></div>
+    `<div class="grid g4">${aw}</div><div class="grid g2"><div class="card"><h3>Campioni</h3><table><tbody>${champs.map(e => `<tr><td><span class="pn">${trophy(e.c, 26)}${esc(e.n)}</span></td><td>${tLink(Wd, e.w, Wd.user.team)}</td></tr>`).join('')}${S.euro.map(e => `<tr><td><span class="pn">${trophy(e.c, 26)}${esc(e.n)}</span></td><td><b>${esc(e.wn || tName(Wd, e.w))}</b></td></tr>`).join('')}${S.cups.map(e => `<tr><td><span class="pn">${trophy(e.c, 26)}${esc(e.n)}</span></td><td>${tLink(Wd, e.w, Wd.user.team)}</td></tr>`).join('')}</tbody></table></div>
     <div class="card"><h3>Promosse</h3><p>${S.promo.map(id => esc(tName(Wd, id))).join(', ')}</p><h3>Retrocesse</h3><p>${S.rele.map(id => esc(tName(Wd, id))).join(', ')}</p></div></div>
     <button class="btn pri" data-act="cont">Inizia la stagione ${S.s + 1}</button>`;
 };

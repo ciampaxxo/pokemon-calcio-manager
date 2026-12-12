@@ -701,6 +701,7 @@ export function endSeason(W) {
     else if (c.t === 'K') { W.hist.cups.push(e); sum.cups.push(e); }
     else if (c.nat) { W.hist.types.push(e); sum.euro.push(e); }
     else { W.hist.euro.push(e); sum.euro.push(e); }
+    if (W.user && (w === W.user.team || (c.nat && w === userNatId(W)))) (W.user.tro ||= []).push({ s: W.season, c: c.id, n: c.n, w });
     const wt = team(W, w); if (wt && !wt.nat) wt.rep = clamp(wt.rep + (c.t === 'L' && c.div === 0 ? 4 : c.t === 'G' ? 6 : 2), 5, 99);
   }
   // com'è andata la nazionale dell'utente

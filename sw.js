@@ -1,6 +1,6 @@
 // Generato da tools/make-sw.py: non modificarlo a mano.
 // Prima la rete per la pagina e il codice (così gli aggiornamenti arrivano), la cache per immagini e dati; offline tutto dalla cache.
-const CACHE = 'pcm-df210ec18e8e';
+const CACHE = 'pcm-862dc77e27a6';
 const FILES = [
 "./",
 "index.html",
@@ -26,6 +26,7 @@ const FILES = [
 "js/screens.js",
 "js/season.js",
 "js/store.js",
+"js/trophies.js",
 "js/ui.js",
 "js/world.js",
 "data/pokemon.json",

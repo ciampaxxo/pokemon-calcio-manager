@@ -2,6 +2,12 @@
 import { esc, modal } from './ui.js';
 
 export const PATCH_NOTES = [
+  { v: '1.6', d: '12 dicembre 2026', t: 'I trofei', l: [
+    'Ogni coppa ha il suo trofeo disegnato. Insubria ha i trofei in stile italiano (la coppa dello scudetto con lo scudetto tricolore, la coppa nazionale con la coccarda); Galar quelli inglesi, Kalos quelli francesi (l\'esagono), Paldea quelli spagnoli (la coppa con la corona), Unima quelli statunitensi, Kanto quelli giapponesi (il disco rosso, il crisantemo).',
+    'Stili propri per le altre regioni: lacca rossa e oro con il portale torii per Johto, onde e conchiglie per Hoenn, cristalli di ghiaccio e fiocchi di neve per Sinnoh, totem di legno e tavola da surf con i fiori per Alola.',
+    'Il campionato di Prima Divisione si vince in oro, la Seconda in argento, la Terza in bronzo, la Quarta in acciaio. Lega dei Campioni, Coppa delle Regioni e Coppa dei Tipi hanno un trofeo ciascuna.',
+    'La Bacheca del club mostra i trofei con quante volte e in che stagioni sono stati vinti. In Carriera c\'è la bacheca dell\'allenatore (dai trofei vinti da ora in poi), nell\'Albo d\'oro la galleria di tutti i trofei e un trofeo accanto a ogni vincitrice.'
+  ] },
   { v: '1.5', d: '12 dicembre 2026', t: 'Allena una nazionale', l: [
     'Nuova pagina Nazionale (gruppo Stagione), che si sblocca quando alleni un club di prima divisione: a inizio stagione scegli quale delle 18 nazionali allenare nella Coppa dei Tipi di fine stagione. Per ogni tipo vedi quanti Pokémon ci sono e quanto è forte la squadra.',
     'Convocazioni: da 16 a 23 Pokémon del tipo scelto, da qualsiasi club, con almeno 2 portieri. Filtri per ruolo e nome, «Convoca i migliori» per una lista pronta, modulo e stile per il torneo. Puoi cambiare tutto fino all\'inizio della coppa.',
