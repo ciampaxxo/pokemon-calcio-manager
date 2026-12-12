@@ -16,7 +16,7 @@ Gioco manageriale di calcio con i Pokémon, nello stile di Football Manager, che
   - 18 giornate di campionato: l'ultima retrocede e la prima della divisione sotto sale; la penultima e la seconda della divisione sotto si giocano uno spareggio di andata e ritorno;
   - le coppe nazionali alla Copa del Rey: tutti i 40 club della regione, gare secche, sorteggio libero fra le divisioni, in casa la squadra di divisione più bassa (turno preliminare fra le 16 più deboli, poi sedicesimi);
   - la Lega dei Campioni e la Coppa delle Regioni: 16 squadre ciascuna, 4 gironi, poi quarti e semifinali andata e ritorno e finale secca;
-  - la Coppa dei Tipi: 18 nazionali, una per ogni tipo principale.
+  - la Coppa dei Tipi: 18 nazionali, una per ogni tipo principale; a inizio stagione puoi sceglierne una da allenare e convocare tu i giocatori (pagina Nazionale).
 - Da gestire:
   - rosa, tattiche (modulo, stile, ritmo, linea, pressione, rigoristi), allenamento con focus e intensità;
   - giovanili, staff, osservatori per regione, mercato con trattative e contratti;

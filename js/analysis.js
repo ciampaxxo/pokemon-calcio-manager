@@ -1,7 +1,7 @@
 // Analisi del dopo partita: mappa di calore delle due squadre e rete dei passaggi della tua.
 // I dati vengono da analysis() del motore (js/engine.js); ogni squadra attacca verso destra.
 import { SPECIES } from './data.js';
-import { team } from './comps.js';
+import { team, userSide } from './comps.js';
 import { esc, crest } from './ui.js';
 
 const PW = 300, PH = 200;
@@ -31,7 +31,7 @@ function passSVG(W, a, col) {
   return pitch(lines + nodes);
 }
 export function analysisView(W, f, r) {
-  const me = W.user.team, k = f.a === me ? 1 : 0, H = team(W, f.h), A = team(W, f.a), mine = k ? A : H, opp = k ? H : A;
+  const me = userSide(W, f) ?? W.user.team, k = f.a === me ? 1 : 0, H = team(W, f.h), A = team(W, f.a), mine = k ? A : H, opp = k ? H : A;
   const a = r.an;
   const top = Object.entries(a[k].pl).sort((x, y) => y[1][2] - x[1][2]).slice(0, 5).map(([id, v]) => `${esc(W.players[id] ? SPECIES[W.players[id].sp].n : '?')} (${v[2]})`).join(', ');
   const pairs = a[k].pass.slice(0, 3).map(([x, y, n]) => `${esc(W.players[x] ? SPECIES[W.players[x].sp].n : '?')} ↔ ${esc(W.players[y] ? SPECIES[W.players[y].sp].n : '?')} (${n})`).join(', ');

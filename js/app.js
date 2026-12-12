@@ -2,12 +2,13 @@
 import { initSpecies, SPECIES, REGIONS, spriteURL, HOME, homeOf } from './data.js';
 import { seed, rnd } from './rng.js';
 import { makeWorld, teamOvr, DIV_NAME, DIVS, CITIES, COLORS, PATTERNS, weakestLast, foundClub, shortOf } from './world.js';
-import { team, slotLabel, windowOpen, leagueId, sortTable, todayText } from './comps.js';
+import { team, userSide, slotLabel, windowOpen, leagueId, sortTable, todayText } from './comps.js';
 import { startCareer, prepareSlot, runSlot, newSeason, userTeam, slotCode } from './season.js';
 import * as store from './store.js';
 import { esc, crest, kit, CREST_SHAPE_NAME, CREST_PAT_NAME, CREST_SYM, KIT_NAME, money, modal, closeModal, toast, sprite, tName, boardName, icon } from './ui.js';
 import { SCREENS, A, NAV, navGroups, unreadCount } from './screens.js';
 import './dealui.js';
+import './natui.js';
 import { showNotes, VERSION, PATCH_NOTES } from './patchnotes.js';
 import { advance, DAYS, MATCH_DAY, waitingYou } from './deals.js';
 import { liveView, startLive } from './live.js';
@@ -311,32 +312,32 @@ A.day = async () => {
   finally { busy = false; }
 };
 function preMatch(P) {
-  const W = G.W, f = P.userFx, me = W.user.team, H = team(W, f.h), Aw = team(W, f.a);
-  const opp = f.h === me ? Aw : H;
-  const out = userTeam(W).pl.map(id => W.players[id]).filter(p => p.inj || p.ban);
+  const W = G.W, f = P.userFx, me = userSide(W, f), H = team(W, f.h), Aw = team(W, f.a);
+  const opp = f.h === me ? Aw : H, myT = team(W, me);
+  const out = myT.pl.map(id => W.players[id]).filter(p => p.inj || p.ban);
   modal(`<h4>${esc(W.comps[f.c]?.n || 'Amichevole')} · ${esc(slotLabel(P.slot))}</h4>
     <div class="board"><div class="tm">${crest(H, 40)}${boardName(H)}</div><div class="sc mut" style="font-size:28px">VS</div><div class="tm r">${boardName(Aw)}${crest(Aw, 40)}</div></div>
     <div class="row sp"><span>Forza: <b class="num">${teamOvr(W, H)}</b> contro <b class="num">${teamOvr(W, Aw)}</b></span><span class="mut">Meteo: ${esc(f.weather)}${f.neutral ? ' · campo neutro' : ''}</span></div>
     <p class="mut" style="margin:0">${esc(opp.n)} gioca con il ${esc(opp.tac.f)} (${esc(opp.tac.style || 'equilibrato')}).${out.length ? ` Indisponibili da noi: ${out.map(p => esc(SPECIES[p.sp].n)).join(', ')}.` : ''}</p>
     <div class="card" style="display:grid;gap:6px"><b>Preparazione della partita</b><small class="mut">Fino a 3 sessioni prima della gara: ognuna dà un piccolo vantaggio in quella fase e costa un punto di condizione ai titolari.</small>
-      <div class="row" style="gap:6px">${Object.entries(PREP).map(([k, v]) => `<button class="btn sm ${(userTeam(W).prep || []).includes(k) ? 'pri' : ''}" data-act="prepT" data-k="${k}" title="${esc(v.d)}">${esc(v.n)}</button>`).join('')}</div>
-      <small class="mut">${(userTeam(W).prep || []).map(k => esc(PREP[k].d)).join(' ') || 'Nessuna sessione: la squadra arriva più riposata.'}</small></div>
+      <div class="row" style="gap:6px">${Object.entries(PREP).map(([k, v]) => `<button class="btn sm ${(myT.prep || []).includes(k) ? 'pri' : ''}" data-act="prepT" data-k="${k}" title="${esc(v.d)}">${esc(v.n)}</button>`).join('')}</div>
+      <small class="mut">${(myT.prep || []).map(k => esc(PREP[k].d)).join(' ') || 'Nessuna sessione: la squadra arriva più riposata.'}</small></div>
     <div class="row"><button class="btn pri" data-act="playLive">Gioca in diretta</button><button class="btn" data-act="playSim">Simula</button><button class="btn ghost" data-act="preTactics">Rivedi la formazione</button></div>`);
   G._P = P;
 }
-A.prepT = el => { const u = userTeam(G.W), k = el.dataset.k, l = u.prep || []; u.prep = l.includes(k) ? l.filter(x => x !== k) : [...l, k].slice(-3); preMatch(G._P); };
+A.prepT = el => { const u = team(G.W, userSide(G.W, G._P.userFx)), k = el.dataset.k, l = u.prep || []; u.prep = l.includes(k) ? l.filter(x => x !== k) : [...l, k].slice(-3); preMatch(G._P); };
 // la preparazione costa un punto di condizione per sessione a chi parte titolare
-function prepCost() { const W = G.W, u = userTeam(W), n = (u.prep || []).length; if (!n) return; for (const id of u.xi) { const p = id != null && W.players[id]; if (p) p.fit = Math.max(1, p.fit - n); } }
+function prepCost() { const W = G.W, u = team(W, userSide(W, G._P.userFx)), n = (u.prep || []).length; if (!n) return; for (const id of u.xi) { const p = id != null && W.players[id]; if (p) p.fit = Math.max(1, p.fit - n); } }
 A.playLive = () => { closeModal(); prepCost(); startLive(G, G._P); render(); };
 A.playSim = async () => { if (busy) return; busy = true; try { closeModal(); prepCost(); await finishWeek(runSlot(G.W)); } finally { busy = false; } };
-A.preTactics = () => { closeModal(); G.view = 'tattiche'; render(); };
+A.preTactics = () => { closeModal(); G.tnat = team(G.W, userSide(G.W, G._P.userFx))?.nat ? 1 : 0; G.tsel = null; G.view = 'tattiche'; render(); };
 export function stopLive() { if (G.live && G.live.timer) clearInterval(G.live.timer); G.live = null; }
 A.stopLive = stopLive;
 
 export async function finishWeek(R) {
   const W = G.W;
   const me = W.user.team ?? W.user.hist.at(-1)?.team;
-  const mine = R && R.results.find(x => x.f.h === me || x.f.a === me);
+  const mine = R && (R.results.find(x => userSide(W, x.f) != null) || R.results.find(x => x.f.h === me || x.f.a === me));
   if (W.phase === 'end') G.view = 'fine';
   else if (G.view === 'live') G.view = 'home';
   await autosave();

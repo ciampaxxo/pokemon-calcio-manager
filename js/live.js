@@ -2,14 +2,14 @@
 import { SPECIES, WEATHER, ROLE_NAME } from './data.js';
 import { ovrAt } from './world.js';
 import { Match, shootout, STYLES, DIALS, SHOUTS, analysis } from './engine.js';
-import { team, needsShootout } from './comps.js';
+import { team, needsShootout, userSide } from './comps.js';
 import { runSlot } from './season.js';
 import { esc, crest, sprite, bar, fitCol, roleTag, toast, pName, boardName } from './ui.js';
 import { A } from './screens.js';
 import { pitchFeed, pitchFlush, pitchState, drawPitch } from './pitch.js';
 
 export function startLive(G, P) {
-  const W = G.W, f = P.userFx, side = f.h === W.user.team ? 0 : 1;
+  const W = G.W, f = P.userFx, side = f.h === userSide(W, f) ? 0 : 1;
   const m = new Match(W, team(W, f.h), team(W, f.a), { weather: f.weather, neutral: f.neutral, log: true, manual: side, trace: true });
   G.live = { m, f, P, side, speed: G.speed || 250, run: true, timer: null, out: null, nEv: 0, ht: false, pen: null, last: 0 };
   G.view = 'live';

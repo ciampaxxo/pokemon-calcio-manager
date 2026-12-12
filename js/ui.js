@@ -129,6 +129,7 @@ const IC = {
   tattiche: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/><circle cx="12" cy="12" r="3"/><circle cx="8" cy="7" r="1" fill="currentColor"/><circle cx="16" cy="17" r="1" fill="currentColor"/>',
   allenamento: '<path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/>',
   giovanili: '<path d="M12 21V11"/><path d="M12 11c0-4 3-6 7-6 0 4-3 6-7 6Z"/><path d="M12 14c0-3-2-5-6-5 0 3 2 5 6 5Z"/>',
+  nazionale: '<path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>',
   calendario: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   competizioni: '<path d="M8 4h8v5a4 4 0 0 1-8 0Z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M9 17h6"/>',
   mercato: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',

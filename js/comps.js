@@ -164,17 +164,47 @@ function drawGroups(W, ids, ng, size) {
 }
 
 // ---------- Coppa dei Tipi ----------
+// La nazionale allenata dall'utente: scelta a inizio stagione, con i convocati scelti da lui
+export const NAT_MAX = 23, NAT_MIN = 16, NAT_GK = 2;
+export const natPool = (W, ty) => Object.values(W.players).filter(p => p.team >= 0 && !p.yt && SPECIES[p.sp].ty[0] === ty);
+export const userCT = W => W.user && W.user.ct && W.user.ct.s === W.season && W.user.ct.ty ? W.user.ct : null;
+// id della nazionale dell'utente, quando la Coppa dei Tipi di questa stagione è già partita
+export const userNatId = W => { const ct = userCT(W); return ct && W.comps[TC] && W.nat[TYPES.indexOf(ct.ty)]?.mgr?.user ? 1000 + TYPES.indexOf(ct.ty) : null; };
+// la squadra dell'utente in una partita: il club o la nazionale
+export const userSide = (W, f) => { if (!W.user) return null; const u = W.user.team, n = userNatId(W); return u != null && (f.h === u || f.a === u) ? u : n != null && (f.h === n || f.a === n) ? n : null; };
+// i convocati: quelli scelti dall'utente ancora disponibili, completati dal vice con i migliori rimasti
+export function natSquad(W, ty, chosen) {
+  const pool = natPool(W, ty).filter(p => !p.inj).sort((a, b) => ovr(b) - ovr(a));
+  let pl = (chosen || []).map(id => W.players[id]).filter(p => p && pool.includes(p));
+  const gk = () => pl.filter(p => natRole(p) === 'POR').length;
+  for (const p of pool) { if (gk() >= NAT_GK) break; if (!pl.includes(p) && natRole(p) === 'POR') pl.push(p); }
+  for (const p of pool) { if (pl.length >= NAT_MIN) break; if (!pl.includes(p)) pl.push(p); }
+  return pl.slice(0, NAT_MAX);
+}
 export function setupTypeCup(W) {
+  const ct = userCT(W);
   W.nat = TYPES.map((ty, i) => {
-    const pool = Object.values(W.players).filter(p => p.team >= 0 && !p.yt && !p.inj && SPECIES[p.sp].ty[0] === ty);
-    pool.sort((a, b) => ovr(b) - ovr(a));
-    // 23 convocati con almeno 3 portieri
-    const gks = pool.filter(p => natRole(p) === 'POR').slice(0, 3);
-    const rest = pool.filter(p => !gks.includes(p)).slice(0, 23 - gks.length);
-    const t = { id: 1000 + i, n: 'Nazionale ' + ty, sh: ty.slice(0, 3).toUpperCase(), ty, nat: true, c1: TYPE_COLORS[ty], c2: '#ffffff', crest: 6, rep: 60, pl: [...gks, ...rest].map(p => p.id), tac: { f: '4-4-2', style: 'equilibrato', tempo: 1, line: 1, press: 1 }, xi: [], bench: [] };
-    let best = null, bo = -1;
-    for (const f of Object.keys(FORMATIONS)) { t.tac.f = f; autoPick(W, t); const o = teamOvr(W, t); if (o > bo) { bo = o; best = f; } }
-    t.tac.f = best; autoPick(W, t); t.rep = bo;
+    let pl;
+    const mine = ct && ct.ty === ty;
+    if (mine) pl = natSquad(W, ty, ct.pl);
+    else {
+      const pool = natPool(W, ty).filter(p => !p.inj).sort((a, b) => ovr(b) - ovr(a));
+      // 23 convocati con almeno 3 portieri
+      const gks = pool.filter(p => natRole(p) === 'POR').slice(0, 3);
+      pl = [...gks, ...pool.filter(p => !gks.includes(p)).slice(0, 23 - gks.length)];
+    }
+    const t = { id: 1000 + i, n: 'Nazionale ' + ty, sh: ty.slice(0, 3).toUpperCase(), ty, nat: true, c1: TYPE_COLORS[ty], c2: '#ffffff', crest: 6, rep: 60, pl: pl.map(p => p.id), tac: { f: '4-4-2', style: 'equilibrato', tempo: 1, line: 1, press: 1 }, xi: [], bench: [] };
+    if (mine && ct.f && FORMATIONS[ct.f]) { t.tac.f = ct.f; if (ct.style) t.tac.style = ct.style; autoPick(W, t, true); t.rep = teamOvr(W, t); }
+    else {
+      let best = null, bo = -1;
+      for (const f of Object.keys(FORMATIONS)) { t.tac.f = f; autoPick(W, t); const o = teamOvr(W, t); if (o > bo) { bo = o; best = f; } }
+      t.tac.f = best; autoPick(W, t); t.rep = bo;
+    }
+    if (mine) {
+      t.mgr = { n: W.user.name, user: true };
+      const miss = (ct.pl || []).filter(id => !t.pl.includes(id)), add = t.pl.filter(id => !(ct.pl || []).includes(id));
+      ct.miss = miss; ct.add = add;
+    }
     return t;
   });
   const ids = W.nat.map(t => t.id).sort((a, b) => team(W, b).rep - team(W, a).rep);

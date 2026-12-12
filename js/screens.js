@@ -2,7 +2,7 @@
 import { SPECIES, REGIONS, ROLES, ROLE_NAME, ATTR, ATTR_NAME, FORMATIONS, TYPES, WEATHER } from './data.js';
 import { DIV_NAME, DIVS, SQUAD_MAX, SQUAD_MIN, isUnique, isLimited, capOf, joinBlock, ovr, ovrAt, natRole, value, attrs, teamOvr, autoPick, slotsOf, available, trSum } from './world.js';
 import { STYLES, DIALS, traitsOf, TRAITS } from './engine.js';
-import { team, leagueId, cupId, playoffId, CL, EL, TC, sortTable, fixturesFor, slotLabel, windowOpen, compWinner, weekDate, dateText, MONTHS, slotKind, isWindowSlot, todayText } from './comps.js';
+import { team, leagueId, cupId, playoffId, CL, EL, TC, userNatId, sortTable, fixturesFor, slotLabel, windowOpen, compWinner, weekDate, dateText, MONTHS, slotKind, isWindowSlot, todayText } from './comps.js';
 import { userTeam, slotCode, FOCUS, INTENSITY, STAFF_ROLES, makeStaff, evaluateBid, wageAsk, counterBid, moveTo, release, acceptBid, takeJob, applyJob, msg, news, sellerMin, fixXI, assignNumbers, TV, sack, PRIZE_POS, CUP_PRIZE, CUP_RUNNER, EURO_PRIZE, EURO_RUNNER, BOARD, PROMO_BONUS, boardGrant, courseCost, courseWeeks } from './season.js';
 import { notesHTML } from './patchnotes.js';
 import { analysisView } from './analysis.js';
@@ -17,7 +17,7 @@ export const SCREENS = {};
 export const NAV = [
   { sep: 1, l: 'Ufficio' }, { v: 'home', l: 'Home', need: 1 }, { v: 'inbox', l: 'Posta' }, { v: 'notizie', l: 'Notizie' },
   { sep: 1, l: 'Squadra' }, { v: 'squadra', l: 'Rosa', need: 1 }, { v: 'tattiche', l: 'Tattiche', need: 1 }, { v: 'allenamento', l: 'Allenamento', need: 1 }, { v: 'giovanili', l: 'Giovanili', need: 1 },
-  { sep: 1, l: 'Stagione' }, { v: 'calendario', l: 'Calendario', need: 1 }, { v: 'competizioni', l: 'Competizioni' }, { v: 'mondo', l: 'Albo d’oro' },
+  { sep: 1, l: 'Stagione' }, { v: 'calendario', l: 'Calendario', need: 1 }, { v: 'competizioni', l: 'Competizioni' }, { v: 'nazionale', l: 'Nazionale' }, { v: 'mondo', l: 'Albo d’oro' },
   { sep: 1, l: 'Mercato' }, { v: 'mercato', l: 'Mercato', need: 1 }, { v: 'trattative', l: 'Trattative', need: 1 }, { v: 'trasferimenti', l: 'Trasferimenti' },
   { sep: 1, l: 'Società' }, { v: 'staff', l: 'Staff', need: 1 }, { v: 'finanze', l: 'Finanze', need: 1 }, { v: 'societa', l: 'Strutture', need: 1 }, { v: 'club', l: 'Club', need: 1 }, { v: 'lavoro', l: 'Carriera' },
   { sep: 1, l: 'Gioco' }, { v: 'impostazioni', l: 'Impostazioni' }
@@ -217,8 +217,11 @@ A.promote = el => {
 };
 
 // ---------- TATTICHE ----------
+// le tattiche valgono per il club o, durante la Coppa dei Tipi, per la nazionale allenata
+export const tacTeam = Wd => { const n = userNatId(Wd), u = userTeam(Wd); return n != null && (G().tnat || !u) ? team(Wd, n) : u; };
+A.tnatSet = el => { G().tnat = +el.dataset.v; G().tsel = null; rerender(); };
 SCREENS.tattiche = g => {
-  const Wd = g.W, u = userTeam(Wd), slots = slotsOf(u.tac.f);
+  const Wd = g.W, u = tacTeam(Wd), slots = slotsOf(u.tac.f);
   if (u.xi.length !== slots.length) fixXI(Wd, u);
   const selI = g.tsel ?? null, role = selI != null ? slots[selI][0] : null;
   const pitch = `<div class="pitch"><div class="box" style="top:0"></div><div class="box" style="bottom:0"></div>${slots.map(([r, x, y], i) => {
@@ -228,7 +231,8 @@ SCREENS.tattiche = g => {
   const others = u.pl.filter(id => !u.xi.includes(id)).map(id => Wd.players[id]).sort((a, b) => (role ? ovrAt(b, role) - ovrAt(a, role) : ovr(b) - ovr(a)));
   const xiP = u.xi.filter(Boolean).map(id => Wd.players[id]);
   const opt = xiP.map(p => [p.id, pName(p)]);
-  return head('Tattiche', `<span class="pill">Forza ${teamOvr(Wd, u)}</span><button class="btn" data-act="tauto">Formazione consigliata</button>`) + `<div class="grid g2">
+  const nid = userNatId(Wd), sw = nid != null && userTeam(Wd) ? `<span class="row" style="gap:4px"><button class="btn sm ${u.nat ? '' : 'pri'}" data-act="tnatSet" data-v="0">Club</button><button class="btn sm ${u.nat ? 'pri' : ''}" data-act="tnatSet" data-v="1">Nazionale</button></span>` : '';
+  return head(u.nat ? `Tattiche · ${esc(u.n)}` : 'Tattiche', `${sw}<span class="pill">Forza ${teamOvr(Wd, u)}</span><button class="btn" data-act="tauto">Formazione consigliata</button>`) + `<div class="grid g2">
     <div class="card" style="display:grid;gap:10px"><div class="row">
       <label class="f">Modulo${sel('tform', Object.keys(FORMATIONS).map(f => [f, f]), u.tac.f)}</label>
       <label class="f">Stile${sel('tstyle', Object.entries(STYLES).map(([k, v]) => [k, v.n]), u.tac.style)}</label></div>
@@ -250,7 +254,7 @@ function putIn(u, i, id) {
   if (old != null && u.bench.length < 9 && available(W(), old)) u.bench.push(old);
 }
 function dropOn(src, dst) {
-  const u = userTeam(W()), [a, x] = src.split(':'), [b, y] = dst.split(':');
+  const u = tacTeam(W()), [a, x] = src.split(':'), [b, y] = dst.split(':');
   if (a === 's' && b === 's') { const i = +x, j = +y; if (i === j) return false; [u.xi[i], u.xi[j]] = [u.xi[j], u.xi[i]]; return true; }
   if (a === 'p' && b === 's') { putIn(u, +y, +x); return true; }
   if (a === 's' && b === 'p') { if (!available(W(), +y)) { toast('Non è disponibile.'); return false; } putIn(u, +x, +y); return true; }
@@ -289,19 +293,19 @@ document.addEventListener('dragstart', e => { if (e.target.closest && e.target.c
 document.addEventListener('click', e => { if (Date.now() - dragEnd < 300) { e.stopPropagation(); e.preventDefault(); } }, true);
 A.tslot = el => { const g = G(), i = +el.dataset.i; g.tsel = g.tsel === i ? null : i; rerender(); };
 A.tpick = el => {
-  const g = G(), u = userTeam(W()), id = +el.dataset.id;
+  const g = G(), u = tacTeam(W()), id = +el.dataset.id;
   if (g.tsel == null) return;
   const old = u.xi[g.tsel];
   u.xi[g.tsel] = id; u.bench = u.bench.filter(x => x !== id);
   if (old != null && u.bench.length < 9 && available(W(), old)) u.bench.push(old);
   g.tsel = null; rerender();
 };
-A.tbench = (el, e) => { e.stopPropagation(); const u = userTeam(W()), id = +el.dataset.id; if (u.bench.includes(id)) u.bench = u.bench.filter(x => x !== id); else if (u.bench.length < 9) u.bench.push(id); else toast('La panchina è piena (9).'); rerender(); };
-A.tauto = () => { const Wd = W(), u = userTeam(Wd); autoPick(Wd, u); G().tsel = null; toast('Il vice ha preparato la formazione migliore'); rerender(); };
-A.tform = el => { const Wd = W(), u = userTeam(Wd); u.tac.f = el.value; autoPick(Wd, u, true); G().tsel = null; rerender(); };
-A.tstyle = el => { userTeam(W()).tac.style = el.value; };
-A.tdial = el => { userTeam(W()).tac[el.dataset.k] = +el.value; };
-A.trole = el => { userTeam(W()).tac[el.dataset.r] = +el.value; };
+A.tbench = (el, e) => { e.stopPropagation(); const u = tacTeam(W()), id = +el.dataset.id; if (u.bench.includes(id)) u.bench = u.bench.filter(x => x !== id); else if (u.bench.length < 9) u.bench.push(id); else toast('La panchina è piena (9).'); rerender(); };
+A.tauto = () => { const Wd = W(), u = tacTeam(Wd); autoPick(Wd, u); G().tsel = null; toast('Il vice ha preparato la formazione migliore'); rerender(); };
+A.tform = el => { const Wd = W(), u = tacTeam(Wd); u.tac.f = el.value; autoPick(Wd, u, true); G().tsel = null; rerender(); };
+A.tstyle = el => { tacTeam(W()).tac.style = el.value; };
+A.tdial = el => { tacTeam(W()).tac[el.dataset.k] = +el.value; };
+A.trole = el => { tacTeam(W()).tac[el.dataset.r] = +el.value; };
 
 // ---------- ALLENAMENTO ----------
 SCREENS.allenamento = g => {

@@ -2,7 +2,7 @@
 import { REGIONS, homeOf, SPECIES, REGION_WEATHER, ATTR, ROLES } from './data.js';
 import { bestFormation, recount, legendaries, rebornAsYouth, isUnique, isLimited, capOf, joinBlock, levelPremium, AI_PREMIUM_MAX, legCount, SQUAD_MAX, SQUAD_MIN, LEG_MAX, DIVS, DIV_NAME, available, slotsOf, autoPick, teamOvr, ovr, ovrAt, natRole, value, askWage, makeYouth, makePlayer, pickSpecies, newStats, trSum, personName, attrs } from './world.js';
 import { Match, shootout, pname, analysis } from './engine.js';
-import { buildCalendar, setupComps, computeQual, fixturesFor, record, needsShootout, afterSlot, setupTypeCup, team, leagueId, cupId, CL, EL, TC, COMP_NAME, sortTable, compWinner, compRunnerUp, windowOpen, slotLabel, playoffId } from './comps.js';
+import { buildCalendar, setupComps, computeQual, fixturesFor, record, needsShootout, afterSlot, setupTypeCup, userSide, userNatId, userCT, NAT_MIN, NAT_MAX, team, leagueId, cupId, CL, EL, TC, COMP_NAME, sortTable, compWinner, compRunnerUp, windowOpen, slotLabel, playoffId } from './comps.js';
 import { rnd, ri, pick, chance, clamp, shuffle, gauss } from './rng.js';
 import { aiMarket, returnLoans, setBudgets, logTx, aiTarget, SQUAD_START, wageBill, acceptLoan, incomeYear } from './market.js';
 import { dayTick, windowClosed, payDues, preContracts } from './deals.js';
@@ -105,6 +105,7 @@ export function newSeason(W, first) {
   if (u && u.grant) msg(W, 'board', `Contributo della società: ${money(u.grant)}`, `La società ha versato ${money(u.grant)} per la nuova stagione in ${DIV_NAME[u.div]}${u.last ? `, dopo il ${u.last.pos}° posto dell'anno scorso` : ''}. Il contributo cresce con la divisione e con il piazzamento.`);
   if (u) { fillSquad(W, u, SQUAD_START); fixXI(W, u); setObjective(W); offerSponsors(W); setBudgets(W); }
   W.user && (W.user.staffMarket = Object.keys(STAFF_ROLES).flatMap(r => [makeStaff(r, ri(1, 5)), makeStaff(r, ri(1, 4))]));
+  natInvite(W);
   news(W, 'season', `Inizia la stagione ${W.season}: in palio ${REGIONS.length * DIVS} campionati, ${REGIONS.length} coppe nazionali aperte a tutti i club, la Lega dei Campioni, la Coppa delle Regioni e la Coppa dei Tipi.`);
 }
 export function assignNumbers(W, t) {
@@ -155,7 +156,9 @@ export function prepareSlot(W) {
   for (const f of fx) f.weather = weatherFor(W, f.h);
   const u = W.user && W.user.team;
   if (u != null) fixXI(W, W.teams[u]);
-  const userFx = u != null ? fx.find(f => f.h === u || f.a === u) : null;
+  const nid = userNatId(W);
+  if (nid != null && slot[0] === 'T') fixXI(W, team(W, nid));
+  const userFx = fx.find(f => userSide(W, f) != null) || null;
   return { slot, fx, userFx };
 }
 // sistema la formazione dell'utente: chi è infortunato o squalificato lascia il posto al migliore disponibile
@@ -212,7 +215,7 @@ export function playFixture(W, f, result) {
   let r = result;
   if (!r) {
     // le partite dell'utente registrano le azioni: servono all'analisi del dopo partita
-    const mine = W.user && (f.h === W.user.team || f.a === W.user.team);
+    const mine = userSide(W, f) != null;
     const m = new Match(W, H, A, { weather: f.weather, neutral: f.neutral, trace: mine }); m.run(); r = m.result(); r.ev = m.ev;
     if (mine) r.an = analysis(m);
   }
@@ -265,7 +268,15 @@ function settle(W, f, r) {
     p.inj = Math.max(p.inj, w);
     if (p.team === u) msg(W, 'inj', `Infortunio: ${pname(W, p.id)}`, `Il fisioterapista comunica che ${pname(W, p.id)} resterà fuori per circa ${w} ${w === 1 ? 'settimana' : 'settimane'}.`);
   }
-  if (isNat) return;
+  if (isNat) {
+    // la nazionale allenata dall'utente: notizia e analisi come per il club
+    const n = userNatId(W);
+    if (n != null && (f.h === n || f.a === n)) {
+      news(W, 'mine', `${H.n} ${r.hg}-${r.ag} ${A.n} (${comp.n})` + (r.pen ? `, ai rigori ${r.pen[0]}-${r.pen[1]}` : ''), []);
+      if (r.an) W.user.lastAn = { s: W.season, c: f.c, cn: comp.n, h: f.h, a: f.a, hg: r.hg, ag: r.ag, pen: r.pen || null, an: r.an };
+    }
+    return;
+  }
   // morale
   for (const [tm, my, ot] of [[H, r.hg, r.ag], [A, r.ag, r.hg]]) {
     const d = Math.sign(my - ot);
@@ -379,6 +390,7 @@ function finishSlot(W, P, results) {
   if (u) boardCheck(W);
   if (W.week === Math.floor(W.calendar.length * .72)) retirePlans(W);
   if (userTeam(W)) weeklyMessages(W, slot);
+  if (W.user) natReminder(W);
   vacancies(W);
   W.week++; W.day = 0;
   if (W.week === 4) W.phase = 'season';
@@ -509,6 +521,22 @@ export function takeJob(W, tid) {
 }
 
 // ---------- posta settimanale ----------
+// Coppa dei Tipi: a inizio stagione si sceglie la nazionale da allenare, due settimane prima arrivano le convocazioni
+const NAT_GO = [{ l: 'Vai alla nazionale', a: 'goto', d: { v: 'nazionale' } }];
+export function natInvite(W) {
+  if (!W.user) return;
+  msg(W, 'nat', 'Coppa dei Tipi: scegli una nazionale', `A fine stagione si gioca la Coppa dei Tipi fra le 18 nazionali, una per ogni tipo principale. Puoi allenarne una: scegli il tipo e convoca da ${NAT_MIN} a ${NAT_MAX} Pokémon di quel tipo, da qualsiasi club. Puoi cambiare idea fino all'inizio del torneo.`, NAT_GO, `natinv_${W.season}`);
+}
+function natReminder(W) {
+  const t1 = W.calendar.indexOf('T1');
+  if (W.week !== t1 - 3 || W.comps[TC]) return;
+  const ct = userCT(W);
+  if (!ct) msg(W, 'nat', 'Coppa dei Tipi fra tre settimane', 'Non hai ancora scelto una nazionale da allenare. Se non lo fai, il torneo si gioca senza di te.', NAT_GO, `natrem_${W.season}`);
+  else {
+    const n = (ct.pl || []).filter(id => W.players[id] && !W.players[id].inj).length;
+    msg(W, 'nat', `Convocazioni della Nazionale ${ct.ty}`, `Fra tre settimane comincia la Coppa dei Tipi. Hai convocato ${n} giocatori disponibili${n < NAT_MIN ? `: ne servono almeno ${NAT_MIN}, gli altri li sceglierà il tuo vice` : ''}. Chi si infortuna prima del torneo verrà sostituito con il migliore rimasto.`, NAT_GO, `natrem_${W.season}`);
+  }
+}
 function weeklyMessages(W, slot) {
   const t = userTeam(W);
   const tired = t.pl.map(id => W.players[id]).filter(p => p && !p.inj && p.fit < 40);
@@ -674,6 +702,18 @@ export function endSeason(W) {
     else if (c.nat) { W.hist.types.push(e); sum.euro.push(e); }
     else { W.hist.euro.push(e); sum.euro.push(e); }
     const wt = team(W, w); if (wt && !wt.nat) wt.rep = clamp(wt.rep + (c.t === 'L' && c.div === 0 ? 4 : c.t === 'G' ? 6 : 2), 5, 99);
+  }
+  // com'è andata la nazionale dell'utente
+  { const n = userNatId(W), c = W.comps[TC];
+    if (n != null && c) {
+      const w = compWinner(c), r = compRunnerUp(c), nt = team(W, n);
+      const ko = c.ko.findIndex(R => R.ties.some(t => (t.a === n || t.b === n) && t.w != null && t.w !== n));
+      const how = w === n ? 'ha vinto la Coppa dei Tipi' : r === n ? 'ha perso la finale della Coppa dei Tipi' : ko >= 0 ? `è uscita ai ${c.names[ko].toLowerCase()} della Coppa dei Tipi` : 'è uscita ai gironi della Coppa dei Tipi';
+      const bonus = w === n ? 6 : r === n ? 3 : ko === 1 ? 1 : 0;
+      W.user.rep = clamp(W.user.rep + bonus, 5, 99);
+      (W.user.natHist ||= []).push({ s: W.season, ty: nt.ty, res: how });
+      msg(W, 'nat', `${nt.n}: ${w === n ? 'campioni!' : 'il torneo è finito'}`, `La ${nt.n} che hai allenato ${how}.${bonus ? ` La tua reputazione da allenatore sale di ${bonus} punti.` : ''}`);
+    }
   }
   // premi individuali
   const players = Object.values(W.players).filter(p => p.team >= 0 && p.st.ap >= 10);

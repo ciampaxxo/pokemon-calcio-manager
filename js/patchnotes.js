@@ -2,6 +2,13 @@
 import { esc, modal } from './ui.js';
 
 export const PATCH_NOTES = [
+  { v: '1.5', d: '12 dicembre 2026', t: 'Allena una nazionale', l: [
+    'Nuova pagina Nazionale (gruppo Stagione): a inizio stagione scegli quale delle 18 nazionali allenare nella Coppa dei Tipi di fine stagione. Per ogni tipo vedi quanti Pokémon ci sono e quanto è forte la squadra.',
+    'Convocazioni: da 16 a 23 Pokémon del tipo scelto, da qualsiasi club, con almeno 2 portieri. Filtri per ruolo e nome, «Convoca i migliori» per una lista pronta, modulo e stile per il torneo. Puoi cambiare tutto fino all\'inizio della coppa.',
+    'Chi è infortunato quando comincia il torneo viene sostituito dal vice con il migliore rimasto; se ne hai convocati meno di 16 completa lui la lista.',
+    'Le partite della tua nazionale si giocano come quelle del club: preparazione, diretta o simulazione, analisi del dopo partita. Durante la coppa la pagina Tattiche ha i pulsanti Club e Nazionale.',
+    'Messaggi nella posta: l\'invito a inizio stagione, il promemoria tre settimane prima del torneo e il risultato finale. Vincere la coppa alza la tua reputazione da allenatore (finale e semifinale un po\' meno).'
+  ] },
   { v: '1.4', d: '11 dicembre 2026', t: 'Mercato più equilibrato', l: [
     'Svincolati: niente cartellino, ma l\'agente chiede un premio alla firma legato al valore del giocatore (circa un quarto/un terzo del valore) e uno stipendio un po\' più alto. Le pretese calano man mano che la finestra va avanti, fino a un quarto in meno all\'ultimo giorno: non conviene più fare tutto il primo giorno.',
     'Giovani svincolati: i club del computer tengono i loro talenti delle giovanili (potenziale alto) invece di svincolarli a 18 anni; fra i nuovi svincolati i giovanissimi sono pochi e meno pronti.',
